@@ -1067,11 +1067,12 @@ function construireCarteEvolution(lignes) {
   const selectPerimetre = document.createElement('select');
   selectPerimetre.id = 'select-evolution-perimetre';
   selectPerimetre.setAttribute('aria-label', 'Périmètre de l’évolution');
-  selectPerimetre.appendChild(new Option('Toutes les dépenses', 'tout'));
+  const parLabel = bilanDimension === 'label';
+  if (!parLabel) selectPerimetre.appendChild(new Option('Toutes les dépenses', 'tout'));
 
   const categoriesSuivies = categories.filter((c) => c.suiviEvolution !== false);
   const labelsSuivis = labels.filter((l) => l.suiviEvolution !== false);
-  if (categoriesSuivies.length) {
+  if (!parLabel && categoriesSuivies.length) {
     const groupeCategories = document.createElement('optgroup');
     groupeCategories.label = 'Catégories';
     for (const categorie of categoriesSuivies) {
@@ -1335,6 +1336,39 @@ function rendreBilan() {
     conteneur.appendChild(construireCarteBarres('', lignes));
   }
 
+  // — Évolution 6 mois : vue de tendance, toujours en MOIS CALENDARIRES,
+  //   ancrée sur aujourd'hui (indépendante de la période sélectionnée).
+  if (bilanDimension === 'label' && !bilanPerimetre.startsWith('label:')) {
+    const premier = labels.find((l) => l.suiviEvolution !== false);
+    bilanPerimetre = premier ? 'label:' + premier.id : 'tout';
+  } else if (bilanDimension === 'categorie' && bilanPerimetre.startsWith('label:')) {
+    bilanPerimetre = 'tout';
+  }
+  const [typePerimetre, idPerimetre] = bilanPerimetre.split(':');
+  if (bilanPerimetre !== 'tout') {
+    const element = typePerimetre === 'categorie' ? categorieParId(idPerimetre)
+      : typePerimetre === 'label' ? labelParId(idPerimetre) : null;
+    if (!element || element.suiviEvolution === false) {
+      const premier = bilanDimension === 'label'
+        ? labels.find((l) => l.suiviEvolution !== false) : null;
+      bilanPerimetre = premier ? 'label:' + premier.id : 'tout';
+    }
+  }
+  const moisCalendaire = dateLocale().slice(0, 7);
+  const sixMois = [];
+  const aujourdhui = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(aujourdhui.getFullYear(), aujourdhui.getMonth() - i, 1);
+    sixMois.push(dateLocale(d).slice(0, 7));
+  }
+  const lignesMois = sixMois.map((m) => ({
+    libelle: new Date(m + '-01T12:00:00')
+      .toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }),
+    couleur: m === moisCalendaire ? '#2e7d32' : '#a5c8a7',
+    cents: totalMoisEvolution(m),
+  }));
+  conteneur.appendChild(construireCarteEvolution(lignesMois));
+
   if (totalRevenus > 0) {
     const parCategorieRevenu = new Map();
     for (const r of revenus) {
@@ -1356,29 +1390,6 @@ function rendreBilan() {
       conteneur.appendChild(construireCarteBarres('Répartition des revenus', lignesRevenus));
     }
   }
-
-  // — Évolution 6 mois : vue de tendance, toujours en MOIS CALENDARIRES,
-  //   ancrée sur aujourd'hui (indépendante de la période sélectionnée).
-  const [typePerimetre, idPerimetre] = bilanPerimetre.split(':');
-  if (bilanPerimetre !== 'tout') {
-    const element = typePerimetre === 'categorie' ? categorieParId(idPerimetre)
-      : typePerimetre === 'label' ? labelParId(idPerimetre) : null;
-    if (!element || element.suiviEvolution === false) bilanPerimetre = 'tout';
-  }
-  const moisCalendaire = dateLocale().slice(0, 7);
-  const sixMois = [];
-  const aujourdhui = new Date();
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(aujourdhui.getFullYear(), aujourdhui.getMonth() - i, 1);
-    sixMois.push(dateLocale(d).slice(0, 7));
-  }
-  const lignesMois = sixMois.map((m) => ({
-    libelle: new Date(m + '-01T12:00:00')
-      .toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }),
-    couleur: m === moisCalendaire ? '#2e7d32' : '#a5c8a7',
-    cents: totalMoisEvolution(m),
-  }));
-  conteneur.appendChild(construireCarteEvolution(lignesMois));
 }
 
 function dateSuivanteAbonnement(abonnement, dateCourante) {
