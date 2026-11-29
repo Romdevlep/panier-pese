@@ -24,6 +24,7 @@
     <button data-onglet="bilan">Bilan</button>
     <button data-onglet="projection">Projection</button>
     <button data-onglet="historique">Historique</button>
+    <button data-onglet="courses">Courses</button>
   </nav>
   <button id="bouton-saisir" type="button" class="action-saisir">＋ Saisir</button>
 
@@ -86,6 +87,28 @@
       <input id="champ-recherche" type="search"
              placeholder="Rechercher (catégorie, note)…">
       <div id="liste-depenses"></div>
+    </section>
+
+    <!-- ============ LISTE DE COURSES ============ -->
+    <section id="onglet-courses" hidden>
+      <form id="form-course" class="carte">
+        <h2>Liste de courses</h2>
+        <label for="champ-course-produit">Article</label>
+        <input id="champ-course-produit" type="text" maxlength="120"
+               list="suggestions-produits" autocomplete="off"
+               placeholder="ex : Pommes Gala 1,5 kg" required>
+        <datalist id="suggestions-produits"></datalist>
+        <label for="champ-course-quantite">Quantité</label>
+        <input id="champ-course-quantite" type="number" min="1" max="99"
+               step="1" inputmode="numeric" value="1" required>
+        <button type="submit" class="bouton">Ajouter à la liste</button>
+        <p class="info">Ajoute un article déjà vu sur un ticket pour obtenir
+          la comparaison par magasin.</p>
+      </form>
+      <div id="liste-courses"></div>
+      <button id="bouton-nettoyer-courses" type="button" class="bouton secondaire" hidden>
+        Retirer les articles cochés
+      </button>
     </section>
 
     <!-- ============ BILAN ============ -->
@@ -256,6 +279,12 @@
 
       <div class="carte">
         <h2>Préférences</h2>
+        <label class="option-suivi">
+          <input id="champ-activer-courses" type="checkbox">
+          Activer la liste de courses
+        </label>
+        <p class="info">Cette option facultative compare les articles avec les prix
+          observés dans les tickets. La liste est conservée si tu la désactives.</p>
         <label for="select-pref-mois">« Ce mois-ci » désigne…</label>
         <select id="select-pref-mois">
           <option value="calendaire">Le mois calendaire (du 1er au dernier jour)</option>
@@ -266,6 +295,7 @@
           <option value="bilan">Bilan</option>
           <option value="projection">Projection</option>
           <option value="historique">Historique</option>
+          <option value="courses">Courses</option>
         </select>
         <label for="champ-solde-initial">Solde de départ (€)</label>
         <input id="champ-solde-initial" type="number" step="0.01" inputmode="decimal" value="0" required>

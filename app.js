@@ -26,6 +26,8 @@ const CLE_DATE_SOLDE_INITIAL = 'pp_date_solde_initial';
 const CLE_SOLDE_INITIAL_VERROUILLE = 'pp_solde_initial_verrouille';
 const CLE_HORIZON_PROJECTION = 'pp_horizon_projection';
 const CLE_REVENU_MOYEN_TEST = 'pp_revenu_moyen_test';
+const CLE_LISTE_COURSES = 'pp_liste_courses';
+const CLE_ACTIVER_COURSES = 'pp_activer_courses';
 const HORIZON_PAR_DEFAUT = 3;
 const REVENU_MOYEN_TEST_DEFAUT = 200000;
 
@@ -104,6 +106,7 @@ let simuAideVisible = false;
 let fermerPaletteCouleurActive = null;
 let ongletAvantReglages = null;
 let editionCategorieLabel = null;
+let listeCourses = []; // { id, produit, quantite, coche }
 
 /* ---------- 3. OUTILS GÉNÉRAUX ---------- */
 
@@ -119,7 +122,13 @@ function prefMois() {
 
 function prefAccueil() {
   const valeur = localStorage.getItem(CLE_PREF_ACCUEIL);
-  return ['bilan', 'projection', 'historique'].includes(valeur) ? valeur : 'bilan';
+  const choix = ['bilan', 'projection', 'historique', 'courses'].includes(valeur)
+    ? valeur : 'bilan';
+  return choix === 'courses' && !coursesActivees() ? 'bilan' : choix;
+}
+
+function coursesActivees() {
+  return localStorage.getItem(CLE_ACTIVER_COURSES) !== 'false';
 }
 
 // Ajoute un zéro devant si nécessaire : 7 → '07'. Les mois et jours
@@ -406,7 +415,13 @@ function parseMontant(brut) {
 
 // Minuscules, sans accents : rend la recherche tolérante ('intermarche' trouve 'Intermarché').
 function normaliser(texte) {
-  return texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (texte === null || texte === undefined) return '';
+  return String(texte).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function normaliserProduit(texte) {
+  return normaliser(texte)
+    .replace(/[^a-z0-9]/g, '');
 }
 
 function categorieParId(id) {
@@ -566,6 +581,17 @@ function chargerDepuisStockage() {
   catch { tickets = []; }
   try { labels = JSON.parse(localStorage.getItem(CLE_LABELS)) ?? []; }
   catch { labels = []; }
+  try { listeCourses = (JSON.parse(localStorage.getItem(CLE_LISTE_COURSES)) ?? [])
+    .filter((article) => article && typeof article.produit === 'string' &&
+      article.produit.trim() && Number.isInteger(article.quantite) &&
+      article.quantite >= 1 && article.quantite <= 99)
+    .map((article) => ({
+      id: typeof article.id === 'string' ? article.id : nouvelId(),
+      produit: article.produit.trim(),
+      quantite: article.quantite,
+      coche: article.coche === true,
+    })); }
+  catch { listeCourses = []; }
   if (labels.length === 0) {
     labels = LABELS_DEPART.map((nom, i) => ({
       id: nouvelId(), nom, couleur: PALETTE_LABELS[i % PALETTE_LABELS.length], archivee: false,
@@ -600,6 +626,7 @@ function sauvegarder() {
   localStorage.setItem(CLE_HORIZON_PROJECTION, String(horizonProjection));
   localStorage.setItem(CLE_TICKETS, JSON.stringify(tickets));
   localStorage.setItem(CLE_LABELS, JSON.stringify(labels));
+  localStorage.setItem(CLE_LISTE_COURSES, JSON.stringify(listeCourses));
 }
 
 function mettreAJourFormulaireSoldeInitial() {
@@ -629,6 +656,7 @@ function montrerToast(message) {
 /* ---------- 6. NAVIGATION PAR ONGLETS ---------- */
 
 function afficherOnglet(nom) {
+  if (nom === 'courses' && !coursesActivees()) nom = prefAccueil();
   if (nom !== 'reglages' && nom !== 'edition-categorie-label') ongletAvantReglages = nom;
   const reglagesOuverts = nom === 'reglages' || nom === 'edition-categorie-label';
   const boutonReglages = $('bouton-reglages');
@@ -649,6 +677,7 @@ function afficherOnglet(nom) {
   if (nom === 'historique') rendreHistorique();
   if (nom === 'bilan')      rendreBilan();
   if (nom === 'projection') rendreProjection();
+  if (nom === 'courses')    rendreCourses();
   if (nom === 'reglages')   rendreReglages();
 }
 
@@ -911,6 +940,200 @@ function construireLigneTicket(t) {
   ligne.appendChild(quoi);
   ligne.addEventListener('click', () => ouvrirFicheTicket(t.id));
   return ligne;
+}
+
+/* ---------- 8-bis. LISTE DE COURSES ---------- */
+
+function produitsHistoriques() {
+  const produits = new Map();
+  for (const ticket of tickets) {
+    if (ticket.date > dateLocale() || !Array.isArray(ticket.lignes)) continue;
+    for (const ligne of ticket.lignes) {
+      const libelle = String(ligne.label || '').trim();
+      const cle = normaliserProduit(libelle);
+      if (libelle && cle && !produits.has(cle)) produits.set(cle, libelle);
+    }
+  }
+  return Array.from(produits.values()).sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
+function prixProduitParMagasin(produit) {
+  const cleProduit = normaliserProduit(produit);
+  if (!cleProduit) return [];
+  const magasins = new Map();
+  for (const ticket of tickets) {
+    if (ticket.date > dateLocale() || !Array.isArray(ticket.lignes)) continue;
+    const cleMagasin = normaliserProduit(ticket.magasin);
+    if (!cleMagasin) continue;
+    for (const ligne of ticket.lignes) {
+      if (normaliserProduit(ligne.label) !== cleProduit ||
+          !Number.isSafeInteger(ligne.cents) || ligne.cents <= 0) continue;
+      if (!magasins.has(cleMagasin)) {
+        magasins.set(cleMagasin, {
+          nom: String(ticket.magasin).trim(),
+          somme: 0,
+          observations: 0,
+        });
+      }
+      const magasin = magasins.get(cleMagasin);
+      magasin.somme += ligne.cents;
+      magasin.observations++;
+    }
+  }
+  return Array.from(magasins.values()).map((magasin) => ({
+    nom: magasin.nom,
+    moyen: Math.round(magasin.somme / magasin.observations),
+    observations: magasin.observations,
+  })).sort((a, b) => a.moyen - b.moyen || b.observations - a.observations ||
+    a.nom.localeCompare(b.nom, 'fr'));
+}
+
+function ajouterArticleCourse(produit, quantite) {
+  const cle = normaliserProduit(produit);
+  const existant = listeCourses.find((article) => normaliserProduit(article.produit) === cle);
+  if (existant) {
+    existant.quantite = Math.min(99, existant.quantite + quantite);
+    existant.coche = false;
+    montrerToast('Quantité mise à jour ✔');
+  } else {
+    listeCourses.push({
+      id: nouvelId(),
+      produit: produit.trim(),
+      quantite,
+      coche: false,
+    });
+    montrerToast('Article ajouté ✔');
+  }
+  sauvegarder();
+  rendreCourses();
+}
+
+function construireArticleCourse(article) {
+  const carte = document.createElement('article');
+  carte.className = 'carte article-course' + (article.coche ? ' coche' : '');
+
+  const entete = document.createElement('div');
+  entete.className = 'article-course-entete';
+
+  const coche = document.createElement('input');
+  coche.type = 'checkbox';
+  coche.checked = article.coche;
+  coche.className = 'article-course-coche';
+  coche.setAttribute('aria-label', 'Cocher « ' + article.produit + ' »');
+  coche.addEventListener('change', () => {
+    article.coche = coche.checked;
+    sauvegarder();
+    rendreCourses();
+  });
+
+  const texte = document.createElement('div');
+  texte.className = 'article-course-nom';
+  const nom = document.createElement('strong');
+  nom.textContent = article.produit;
+  texte.appendChild(nom);
+
+  const quantiteLibelle = document.createElement('label');
+  quantiteLibelle.className = 'article-course-quantite';
+  quantiteLibelle.textContent = 'Qté ';
+  const quantite = document.createElement('input');
+  quantite.type = 'number';
+  quantite.min = '1';
+  quantite.max = '99';
+  quantite.step = '1';
+  quantite.inputMode = 'numeric';
+  quantite.value = String(article.quantite);
+  quantite.setAttribute('aria-label', 'Quantité de « ' + article.produit + ' »');
+  quantite.addEventListener('change', () => {
+    const valeur = Number(quantite.value);
+    if (!Number.isInteger(valeur) || valeur < 1 || valeur > 99) {
+      quantite.value = String(article.quantite);
+      montrerToast('La quantité doit être comprise entre 1 et 99.');
+      return;
+    }
+    article.quantite = valeur;
+    sauvegarder();
+    rendreCourses();
+  });
+  quantiteLibelle.appendChild(quantite);
+
+  const supprimer = document.createElement('button');
+  supprimer.type = 'button';
+  supprimer.className = 'article-course-supprimer';
+  supprimer.textContent = '🗑️';
+  supprimer.title = 'Retirer de la liste';
+  supprimer.setAttribute('aria-label', 'Retirer « ' + article.produit + ' » de la liste');
+  supprimer.addEventListener('click', () => {
+    listeCourses = listeCourses.filter((x) => x.id !== article.id);
+    sauvegarder();
+    rendreCourses();
+  });
+
+  entete.append(coche, texte, quantiteLibelle, supprimer);
+  carte.appendChild(entete);
+
+  const statistiques = prixProduitParMagasin(article.produit);
+  const comparaison = document.createElement('div');
+  comparaison.className = 'comparaison-courses';
+  if (statistiques.length === 0) {
+    const info = document.createElement('p');
+    info.className = 'info';
+    info.textContent = 'Aucun prix historique pour ce libellé. Choisis une suggestion issue des tickets.';
+    comparaison.appendChild(info);
+  } else {
+    statistiques.forEach((stat) => {
+      const meilleur = statistiques.length > 1 && stat.moyen === statistiques[0].moyen;
+      const ligne = document.createElement('div');
+      ligne.className = 'prix-magasin' + (meilleur ? ' meilleur' : '');
+      const magasin = document.createElement('div');
+      const titre = document.createElement('strong');
+      titre.textContent = meilleur ? 'Prix le plus bas · ' + stat.nom : stat.nom;
+      const detail = document.createElement('small');
+      detail.textContent = stat.observations + ' achat' + (stat.observations > 1 ? 's' : '') +
+        ' observé' + (stat.observations > 1 ? 's' : '') + ' · moyenne par unité';
+      magasin.append(titre, detail);
+      const prix = document.createElement('strong');
+      prix.textContent = formaterEuros(stat.moyen * article.quantite);
+      if (article.quantite > 1) prix.title = formaterEuros(stat.moyen) + ' × ' + article.quantite;
+      ligne.append(magasin, prix);
+      comparaison.appendChild(ligne);
+    });
+  }
+  carte.appendChild(comparaison);
+  return carte;
+}
+
+function rendreCourses() {
+  const datalist = $('suggestions-produits');
+  datalist.innerHTML = '';
+  for (const produit of produitsHistoriques()) {
+    const option = document.createElement('option');
+    option.value = produit;
+    datalist.appendChild(option);
+  }
+
+  const conteneur = $('liste-courses');
+  conteneur.innerHTML = '';
+  if (listeCourses.length === 0) {
+    conteneur.innerHTML = '<p class="vide">Ta liste de courses est vide.</p>';
+  } else {
+    for (const article of listeCourses) {
+      conteneur.appendChild(construireArticleCourse(article));
+    }
+  }
+  $('bouton-nettoyer-courses').hidden = !listeCourses.some((article) => article.coche);
+}
+
+function mettreAJourActivationCourses() {
+  const active = coursesActivees();
+  document.querySelector('nav button[data-onglet="courses"]').hidden = !active;
+  const optionAccueil = $('select-pref-accueil').querySelector('option[value="courses"]');
+  optionAccueil.hidden = !active;
+  optionAccueil.disabled = !active;
+  $('champ-activer-courses').checked = active;
+  if (!active && localStorage.getItem(CLE_PREF_ACCUEIL) === 'courses') {
+    localStorage.setItem(CLE_PREF_ACCUEIL, 'bilan');
+    $('select-pref-accueil').value = 'bilan';
+  }
 }
 
 function supprimerDepense(id) {
@@ -1849,8 +2072,10 @@ function exporterJSON() {
     dateSoldeInitial,
     soldeInitialVerrouille,
     horizonProjection,
+    coursesActivees: coursesActivees(),
     tickets,
     labels,
+    listeCourses,
   };
   telecharger(
     new Blob([JSON.stringify(contenu, null, 2)], { type: 'application/json' }),
@@ -1919,8 +2144,22 @@ async function importerJSON(fichier) {
     soldeInitialVerrouille = typeof donnees.soldeInitialVerrouille === 'boolean'
       ? donnees.soldeInitialVerrouille : soldeImporteValide;
     horizonProjection = normaliserHorizonProjection(donnees.horizonProjection);
+    if (typeof donnees.coursesActivees === 'boolean') {
+      localStorage.setItem(CLE_ACTIVER_COURSES, String(donnees.coursesActivees));
+    }
     tickets = Array.isArray(donnees.tickets) ? donnees.tickets : [];
     labels = Array.isArray(donnees.labels) ? donnees.labels : labels;
+    listeCourses = Array.isArray(donnees.listeCourses)
+      ? donnees.listeCourses.filter((article) => article &&
+          typeof article.produit === 'string' && article.produit.trim() &&
+          Number.isInteger(article.quantite) && article.quantite >= 1 && article.quantite <= 99)
+        .map((article) => ({
+          id: typeof article.id === 'string' ? article.id : nouvelId(),
+          produit: article.produit.trim(),
+          quantite: article.quantite,
+          coche: article.coche === true,
+        }))
+      : [];
     sauvegarder();
     rafraichirTout();
     montrerToast('Import réussi : ' + depenses.length + ' dépenses, ' +
@@ -1997,6 +2236,8 @@ function installerJeuDeTest() {
   localStorage.removeItem(CLE_HORIZON_PROJECTION);
   localStorage.removeItem(CLE_TICKETS);
   localStorage.removeItem(CLE_LABELS);
+  localStorage.removeItem(CLE_LISTE_COURSES);
+  localStorage.removeItem(CLE_ACTIVER_COURSES);
   localStorage.removeItem(CLE_DERNIER_EXPORT);
    
   chargerDepuisStockage();      // recrée les catégories de départ
@@ -2583,6 +2824,7 @@ function ouvrirFicheTicket(id, mode = 'consultation') {
 /* ---------- 12. DÉMARRAGE : câblage des événements + premier rendu ---------- */
 
 function rafraichirTout() {
+  mettreAJourActivationCourses();
   mettreAJourFormulaireSoldeInitial();
   $('select-horizon-projection').value = String(horizonProjection);
   mettreAJourFormulaireType($('select-type-operation').value || 'depense',
@@ -2593,6 +2835,7 @@ function rafraichirTout() {
   rendreHistorique();
   rendreBilan();
   rendreProjection();
+  rendreCourses();
   rendreReglages();
 }
 
@@ -2724,6 +2967,32 @@ function demarrer() {
 
   // — Historique : la recherche refiltre à chaque frappe.
   $('champ-recherche').addEventListener('input', rendreHistorique);
+
+  // — Liste de courses
+  $('champ-activer-courses').addEventListener('change', function () {
+    localStorage.setItem(CLE_ACTIVER_COURSES, String(this.checked));
+    mettreAJourActivationCourses();
+    montrerToast(this.checked ? 'Liste de courses activée ✔' : 'Liste de courses désactivée ✔');
+  });
+  $('form-course').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const produit = $('champ-course-produit').value.trim();
+    const quantite = Number($('champ-course-quantite').value);
+    if (!produit || !Number.isInteger(quantite) || quantite < 1 || quantite > 99) {
+      alert('Saisis un article et une quantité comprise entre 1 et 99.');
+      return;
+    }
+    ajouterArticleCourse(produit, quantite);
+    $('champ-course-produit').value = '';
+    $('champ-course-quantite').value = '1';
+    $('champ-course-produit').focus();
+  });
+  $('bouton-nettoyer-courses').addEventListener('click', () => {
+    listeCourses = listeCourses.filter((article) => !article.coche);
+    sauvegarder();
+    rendreCourses();
+    montrerToast('Articles cochés retirés ✔');
+  });
 
   // — Réglages : formulaire d'ajout de catégorie
   $('select-pref-accueil').value = prefAccueil();
@@ -2888,6 +3157,8 @@ function demarrer() {
     localStorage.removeItem(CLE_REVENU_MOYEN_TEST);
     localStorage.removeItem(CLE_TICKETS);
     localStorage.removeItem(CLE_LABELS);
+    localStorage.removeItem(CLE_LISTE_COURSES);
+    localStorage.removeItem(CLE_ACTIVER_COURSES);
     localStorage.removeItem(CLE_DERNIER_EXPORT);
     $('champ-revenu-moyen-test').value = (REVENU_MOYEN_TEST_DEFAUT / 100).toFixed(2);
     chargerDepuisStockage();
@@ -3005,6 +3276,7 @@ function demarrer() {
 
   // — Premier remplissage de l'écran
   chargerDepuisStockage();
+  mettreAJourActivationCourses();
   mettreAJourFormulaireSoldeInitial();
   $('select-horizon-projection').value = String(horizonProjection);
   $('champ-date-abonnement').value = datePourAffichage(dateDefautAbonnement());
@@ -3016,6 +3288,7 @@ function demarrer() {
   rendreHistorique();
   rendreBilan();
   rendreProjection();
+  rendreCourses();
   rendreReglages();
   rendreInfoExport();
   rendreListeLabels();

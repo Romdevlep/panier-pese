@@ -167,6 +167,42 @@ input:focus, select:focus { outline: 2px solid var(--vert); border-color: var(--
 }
 .vide { color: var(--texte-secondaire); }
 
+/* ---------- Liste de courses ---------- */
+.article-course { padding: 12px 14px; }
+.article-course.coche { opacity: 0.58; }
+.article-course-entete {
+  display: flex; align-items: center; gap: 9px;
+}
+.article-course.coche .article-course-nom { text-decoration: line-through; }
+.article-course-coche { width: 22px; height: 22px; margin: 0; }
+.article-course-nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.article-course-quantite {
+  display: flex; align-items: center; gap: 4px;
+  flex: 0 0 auto; margin: 0; color: var(--texte-secondaire);
+}
+.article-course-quantite input {
+  width: 58px; padding: 7px; text-align: center; font-size: 0.9rem;
+}
+.article-course-supprimer {
+  border: 0; padding: 6px; background: transparent; font-size: 1rem;
+}
+.comparaison-courses { margin-top: 8px; }
+.comparaison-courses .info { margin-bottom: 0; }
+.prix-magasin {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 0; border-top: 1px solid var(--bord); font-size: 0.9rem;
+}
+.prix-magasin:first-child { border-top: 0; }
+.prix-magasin.meilleur {
+  margin: 4px -6px 0; padding: 8px 6px;
+  border-radius: 8px; background: var(--vert-clair); color: #1f5c23;
+}
+.prix-magasin small {
+  display: block; margin-top: 2px;
+  color: var(--texte-secondaire); font-size: 0.72rem;
+}
+.prix-magasin > strong { flex: 0 0 auto; white-space: nowrap; }
+
 /* ---------- Bilan (barres en CSS pur, sans lib de graphiques) ---------- */
 .bilan-ligne { margin: 10px 0; }
 .bilan-resume-ligne {

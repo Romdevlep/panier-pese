@@ -129,9 +129,15 @@ datés.
 
 ### 3.9 Navigation et réglages
 La navigation principale propose les onglets Bilan, Projection et Historique.
+L'onglet Courses conserve une liste d'articles avec quantité et état coché.
+Quand le libellé d'un article correspond à celui d'une ligne de ticket, les
+prix moyens par magasin sont affichés à partir de l'historique ; le magasin le
+moins cher est mis en évidence séparément pour chaque article, sans fabriquer
+de total global pour des assortiments incomplets. La fonction est facultative :
+elle peut être masquée dans les préférences sans supprimer la liste sauvegardée.
 La saisie est une action accessible via un bouton dédié ; les Réglages sont
 accessibles depuis la roue dentée de l'en-tête. La page d'accueil peut être
-choisie parmi Bilan, Projection et Historique. Les préférences comprennent
+choisie parmi Bilan, Projection, Historique et Courses. Les préférences comprennent
 également le mois calendaire/glissant et le solde de départ daté, verrouillé
 après enregistrement avec une option de déverrouillage exceptionnel. L'horizon
 se sélectionne dans Projection, de +1 à +12 mois. Zone de danger : effacement
@@ -151,6 +157,7 @@ prévisions et ne deviennent des opérations qu'après confirmation.**
 | Ticket | id, magasin, date, lignes[] {id, libellé, montants (centimes), categorieId?, labels[]}, labels[], source, creeLe |
 | Label | id, nom, couleur, archivé, suiviEvolution |
 | Abonnement | id, nom, type, montant (centimes), categorieId, fréquence, prochaineDate, jourMois, moisAnnee, archivé |
+| Liste de courses | id, produit, quantité, état coché |
 | Préférences budgétaires | solde actuel de départ (centimes), horizon (0–12 mois) |
 
 Invariants :

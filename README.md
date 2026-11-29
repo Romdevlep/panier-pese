@@ -44,7 +44,10 @@ niveau de détail.
   proposés dans l'évolution se choisissent dans leur écran de modification
 - 🧭 **Navigation et préférences** : onglets Bilan, Projection et Historique ;
   bouton Saisir toujours accessible et Réglages via la roue dentée ; choix de
-  la page d'accueil parmi ces trois onglets
+  la page d'accueil parmi ces onglets
+- 🛒 **Liste de courses** : articles cochables avec quantité, et prix moyen
+  historique par magasin quand le libellé correspond à une ligne de ticket ;
+  cette fonction facultative peut être désactivée sans perdre la liste
 - 🔒 **100 % local** : les données ne quittent jamais l'appareil
 - 📥 Export / import JSON complet (opérations, catégories, abonnements et
   réglages budgétaires) et export CSV signé pour Excel
