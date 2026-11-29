@@ -1889,26 +1889,226 @@ function exporterCSV() {
 async function importerJSON(fichier) {
   try {
     const donnees = JSON.parse(await fichier.text());
-    if (!Array.isArray(donnees.categories) || !Array.isArray(donnees.depenses)) {
+    if (!donnees || typeof donnees !== 'object' || Array.isArray(donnees) ||
+        !Array.isArray(donnees.categories) || !Array.isArray(donnees.depenses)) {
       throw new Error('format inattendu');
     }
-    // Contrôle léger : chaque dépense doit avoir une date et un montant entier.
-    const depensesValides = donnees.depenses.filter(
-      (d) => d && dateValide(d.date) && Number.isSafeInteger(d.montant)
+
+    for (const cle of ['categoriesRevenus', 'revenus', 'abonnements', 'tickets', 'labels']) {
+      if (donnees[cle] !== undefined && !Array.isArray(donnees[cle])) {
+        throw new Error('format inattendu');
+      }
+    }
+
+    const texteNonVide = (valeur) =>
+      typeof valeur === 'string' && valeur.trim().length > 0;
+    const couleurValide = (valeur) =>
+      typeof valeur === 'string' && /^#[0-9a-f]{6}$/i.test(valeur);
+    const optionTexteValide = (objet, cle) =>
+      objet[cle] === undefined || typeof objet[cle] === 'string';
+    const optionBoolValide = (objet, cle) =>
+      objet[cle] === undefined || typeof objet[cle] === 'boolean';
+    const listeIds = (valeur) =>
+      Array.isArray(valeur) && valeur.every(texteNonVide);
+    const rejetes = {
+      categories: 0,
+      categoriesRevenus: 0,
+      depenses: 0,
+      revenus: 0,
+      tickets: 0,
+      labels: 0,
+      abonnements: 0,
+    };
+
+    function validerCollection(entrees, nom, valider) {
+      const ids = new Set();
+      const valides = [];
+      for (const entree of entrees) {
+        const valeur = valider(entree, valides.length);
+        if (!valeur || ids.has(valeur.id)) {
+          rejetes[nom]++;
+          continue;
+        }
+        ids.add(valeur.id);
+        valides.push(valeur);
+      }
+      return valides;
+    }
+
+    const categoriesValides = validerCollection(donnees.categories, 'categories',
+      (categorie, index) => {
+        if (!categorie || typeof categorie !== 'object' || Array.isArray(categorie) ||
+            !texteNonVide(categorie.id) || !texteNonVide(categorie.nom) ||
+            !optionBoolValide(categorie, 'archivee') ||
+            !optionBoolValide(categorie, 'suiviEvolution') ||
+            (categorie.couleur !== undefined && !couleurValide(categorie.couleur)) ||
+            !optionTexteValide(categorie, 'groupe')) return null;
+        return {
+          ...categorie,
+          nom: categorie.nom.trim(),
+          couleur: categorie.couleur ||
+            PALETTE_CATEGORIES[index % PALETTE_CATEGORIES.length],
+          archivee: categorie.archivee ?? false,
+          suiviEvolution: categorie.suiviEvolution ?? true,
+        };
+      });
+
+    const categoriesRevenusValides = validerCollection(
+      donnees.categoriesRevenus === undefined
+        ? CATEGORIES_REVENUS_DEPART.map((nom) => ({ id: nouvelId(), nom, archivee: false }))
+        : donnees.categoriesRevenus,
+      'categoriesRevenus',
+      (categorie) => {
+        if (!categorie || typeof categorie !== 'object' || Array.isArray(categorie) ||
+            !texteNonVide(categorie.id) || !texteNonVide(categorie.nom) ||
+            !optionBoolValide(categorie, 'archivee')) return null;
+        return { ...categorie, nom: categorie.nom.trim(), archivee: categorie.archivee ?? false };
+      }
     );
-    const revenusValides = Array.isArray(donnees.revenus) ? donnees.revenus.filter(
-      (r) => r && dateValide(r.date) && Number.isSafeInteger(r.montant)
-    ) : [];
-    const abonnementsValides = Array.isArray(donnees.abonnements)
-      ? donnees.abonnements.filter(abonnementValide) : [];
+
+    function validerOperation(operation) {
+      if (!operation || typeof operation !== 'object' || Array.isArray(operation) ||
+          !texteNonVide(operation.id) || !dateValide(operation.date) ||
+          !Number.isSafeInteger(operation.montant) || operation.montant <= 0 ||
+          !texteNonVide(operation.categorieId) ||
+          !optionTexteValide(operation, 'note') ||
+          !optionTexteValide(operation, 'source') ||
+          !optionTexteValide(operation, 'creeLe') ||
+          (operation.labels !== undefined && !listeIds(operation.labels)) ||
+          (operation.ticketId !== undefined && !texteNonVide(operation.ticketId)) ||
+          (operation.abonnementId !== undefined &&
+            !texteNonVide(operation.abonnementId))) return null;
+      return {
+        ...operation,
+        note: operation.note ?? '',
+        source: operation.source ?? 'manuelle',
+        creeLe: operation.creeLe ?? '',
+        ...(operation.labels === undefined
+          ? {}
+          : { labels: [...new Set(operation.labels)] }),
+      };
+    }
+
+    const depensesCandidates = validerCollection(
+      donnees.depenses, 'depenses', validerOperation
+    );
+    const revenusValides = validerCollection(
+      donnees.revenus === undefined ? [] : donnees.revenus, 'revenus', validerOperation
+    );
+
+    const labelsValides = donnees.labels === undefined
+      ? labels
+      : validerCollection(donnees.labels, 'labels', (label, index) => {
+          if (!label || typeof label !== 'object' || Array.isArray(label) ||
+              !texteNonVide(label.id) || !texteNonVide(label.nom) ||
+              !optionBoolValide(label, 'archivee') ||
+              !optionBoolValide(label, 'suiviEvolution') ||
+              (label.couleur !== undefined && !couleurValide(label.couleur))) return null;
+          return {
+            ...label,
+            nom: label.nom.trim(),
+            couleur: label.couleur || PALETTE_LABELS[index % PALETTE_LABELS.length],
+            archivee: label.archivee ?? false,
+            suiviEvolution: label.suiviEvolution ?? true,
+          };
+        });
+
+    const abonnementsValides = validerCollection(
+      donnees.abonnements === undefined ? [] : donnees.abonnements,
+      'abonnements',
+      (abonnement) => {
+        if (!abonnementValide(abonnement) ||
+            !texteNonVide(abonnement.id) || !texteNonVide(abonnement.categorieId) ||
+            !texteNonVide(abonnement.nom) ||
+            !optionBoolValide(abonnement, 'archivee') ||
+            !optionTexteValide(abonnement, 'source') ||
+            !optionTexteValide(abonnement, 'creeLe') ||
+            (abonnement.jourMois !== undefined &&
+              (!Number.isInteger(abonnement.jourMois) ||
+                abonnement.jourMois < 1 || abonnement.jourMois > 31)) ||
+            (abonnement.moisAnnee !== undefined &&
+              (!Number.isInteger(abonnement.moisAnnee) ||
+                abonnement.moisAnnee < 0 || abonnement.moisAnnee > 11))) return null;
+        const [, mois, jour] = abonnement.prochaineDate.split('-').map(Number);
+        return {
+          ...abonnement,
+          nom: abonnement.nom.trim(),
+          jourMois: abonnement.jourMois ?? jour,
+          moisAnnee: abonnement.moisAnnee ?? mois - 1,
+          archivee: abonnement.archivee ?? false,
+          creeLe: abonnement.creeLe ?? '',
+        };
+      }
+    );
+
+    const ticketsValides = validerCollection(
+      donnees.tickets === undefined ? [] : donnees.tickets, 'tickets',
+      (ticket) => {
+        if (!ticket || typeof ticket !== 'object' || Array.isArray(ticket) ||
+            !texteNonVide(ticket.id) || !texteNonVide(ticket.magasin) ||
+            !dateValide(ticket.date) || !Array.isArray(ticket.lignes) ||
+            !ticket.lignes.length || (ticket.labels !== undefined && !listeIds(ticket.labels)) ||
+            !optionTexteValide(ticket, 'source') ||
+            !optionTexteValide(ticket, 'creeLe')) return null;
+        const idsLignes = new Set();
+        const lignesValides = [];
+        let total = 0;
+        for (const ligne of ticket.lignes) {
+          if (!ligne || typeof ligne !== 'object' || Array.isArray(ligne) ||
+              !texteNonVide(ligne.id) || idsLignes.has(ligne.id) ||
+              !texteNonVide(ligne.label) ||
+              !Number.isSafeInteger(ligne.cents) || ligne.cents <= 0 ||
+              (ligne.catId !== undefined && ligne.catId !== null &&
+                !texteNonVide(ligne.catId)) ||
+              (ligne.labels !== undefined && !listeIds(ligne.labels))) return null;
+          total += ligne.cents;
+          if (!Number.isSafeInteger(total)) return null;
+          idsLignes.add(ligne.id);
+          lignesValides.push({
+            ...ligne,
+            label: ligne.label.trim(),
+            catId: ligne.catId ?? null,
+            labels: [...new Set(ligne.labels ?? [])],
+          });
+        }
+        return {
+          ...ticket,
+          magasin: ticket.magasin.trim(),
+          lignes: lignesValides,
+          labels: [...new Set(ticket.labels ?? [])],
+          source: ticket.source ?? 'manuelle',
+          creeLe: ticket.creeLe ?? '',
+        };
+      }
+    );
+
+    // Une dépense comptable issue d'un ticket n'est utile que si ce ticket a
+    // lui aussi survécu à la validation ; sinon elle disparaîtrait de
+    // l'historique tout en restant incluse dans le bilan.
+    const idsTickets = new Set(ticketsValides.map((ticket) => ticket.id));
+    const depensesValides = depensesCandidates.filter((depense) => {
+      if (depense.ticketId && !idsTickets.has(depense.ticketId)) {
+        rejetes.depenses++;
+        return false;
+      }
+      return true;
+    });
+
     if (!confirm('Remplacer les données actuelles par celles du fichier ?\n(' +
-        depensesValides.length + ' dépenses, ' + revenusValides.length + ' revenus et ' +
-        abonnementsValides.length + ' abonnements)')) return;
-    categories = donnees.categories;
+        categoriesValides.length + ' catégories, ' +
+        categoriesRevenusValides.length + ' catégories de revenus, ' +
+        depensesValides.length + ' dépenses, ' + revenusValides.length + ' revenus, ' +
+        ticketsValides.length + ' tickets, ' + labelsValides.length + ' labels et ' +
+        abonnementsValides.length + ' abonnements)\nRejetés : ' +
+        rejetes.categories + ' catégorie(s), ' +
+        rejetes.categoriesRevenus + ' catégorie(s) de revenus, ' +
+        rejetes.depenses + ' dépense(s), ' + rejetes.revenus + ' revenu(s), ' +
+        rejetes.tickets + ' ticket(s), ' + rejetes.labels + ' label(s) et ' +
+        rejetes.abonnements + ' abonnement(s).')) return;
+
+    categories = categoriesValides;
     depenses = depensesValides;
-    categoriesRevenus = Array.isArray(donnees.categoriesRevenus)
-      ? donnees.categoriesRevenus
-      : CATEGORIES_REVENUS_DEPART.map((nom) => ({ id: nouvelId(), nom, archivee: false }));
+    categoriesRevenus = categoriesRevenusValides;
     revenus = revenusValides;
     abonnements = abonnementsValides;
     const soldeImporteValide = Number.isSafeInteger(donnees.soldeInitialCentimes);
@@ -1919,8 +2119,8 @@ async function importerJSON(fichier) {
     soldeInitialVerrouille = typeof donnees.soldeInitialVerrouille === 'boolean'
       ? donnees.soldeInitialVerrouille : soldeImporteValide;
     horizonProjection = normaliserHorizonProjection(donnees.horizonProjection);
-    tickets = Array.isArray(donnees.tickets) ? donnees.tickets : [];
-    labels = Array.isArray(donnees.labels) ? donnees.labels : labels;
+    tickets = ticketsValides;
+    labels = labelsValides;
     sauvegarder();
     rafraichirTout();
     montrerToast('Import réussi : ' + depenses.length + ' dépenses, ' +
