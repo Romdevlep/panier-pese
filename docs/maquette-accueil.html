@@ -20,9 +20,11 @@
 
   /* Accueil */
   .accueil-corps { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 16px; }
-  .accueil-budget { flex: 1; }
+  .logo { text-align: center; padding: 12px 0 4px; }
+  .logo .icone-appli { font-size: 4rem; line-height: 1; }
+  .logo .nom-appli { margin: 8px 0 0; font-size: 1.6rem; font-weight: 800; color: var(--vert); }
   .gros {
-    width: 100%; border: 0; border-radius: 20px; padding: 20px; text-align: left;
+    flex: 1; width: 100%; border: 0; border-radius: 20px; padding: 20px; text-align: left;
     font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 6px;
     box-shadow: 0 2px 8px rgba(0,0,0,.12);
   }
@@ -34,7 +36,7 @@
   .gros-budget .solde { font-size: 2.2rem; font-weight: 800; }
   .solde.pos { color: var(--vert); } .solde.neg { color: var(--rouge); }
   .gros-budget .calcul { font-size: .85rem; color: var(--sec); }
-  .gros-courses { background: var(--vert); color: #fff; min-height: 170px; justify-content: center; }
+  .gros-courses { background: var(--vert); color: #fff; justify-content: center; }
 
   /* Modes */
   .barre { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: var(--carte); border-bottom: 1px solid var(--bord); }
@@ -53,9 +55,12 @@
 
 <!-- ACCUEIL : budget en haut, courses en bas (zone du pouce), pas de bouton Saisir -->
 <section class="ecran actif" id="accueil">
-  <header><h1>🧺 Panier Pesé</h1></header>
   <div class="accueil-corps">
-    <button class="gros gros-budget accueil-budget" data-aller="budget">
+    <div class="logo">
+      <div class="icone-appli">🧺</div>
+      <h1 class="nom-appli">Panier Pesé</h1>
+    </div>
+    <button class="gros gros-budget" data-aller="budget">
       <span class="icone">📊</span>
       <span class="titre">Suivre mon budget</span>
       <span class="detail">Balance de novembre</span>
