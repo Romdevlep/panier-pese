@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2e7d32">
+<title>Maquette – Accueil Panier Pesé</title>
+<style>
+  :root {
+    --vert: #2e7d32; --vert-clair: #c8e6c9; --fond: #f4f6f4; --carte: #fff;
+    --bord: #e3e7e3; --texte: #1b1e1b; --sec: #6b706b; --rouge: #e53935;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: system-ui, sans-serif; background: var(--fond); color: var(--texte); }
+  .ecran { display: none; min-height: 100dvh; flex-direction: column; }
+  .ecran.actif { display: flex; }
+  header { background: var(--vert); color: #fff; padding: 14px 16px; }
+  header h1 { margin: 0; font-size: 1.2rem; }
+
+  /* Accueil */
+  .accueil-corps { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 16px; }
+  .accueil-budget { flex: 1; }
+  .gros {
+    width: 100%; border: 0; border-radius: 20px; padding: 20px; text-align: left;
+    font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 6px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.12);
+  }
+  .gros:active { transform: scale(.98); }
+  .gros .icone { font-size: 2rem; }
+  .gros .titre { font-size: 1.3rem; font-weight: 700; }
+  .gros .detail { font-size: .95rem; opacity: .85; }
+  .gros-budget { background: var(--carte); color: var(--texte); border: 1px solid var(--bord); justify-content: center; }
+  .gros-budget .solde { font-size: 2.2rem; font-weight: 800; }
+  .solde.pos { color: var(--vert); } .solde.neg { color: var(--rouge); }
+  .gros-budget .calcul { font-size: .85rem; color: var(--sec); }
+  .gros-courses { background: var(--vert); color: #fff; min-height: 170px; justify-content: center; }
+
+  /* Modes */
+  .barre { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: var(--carte); border-bottom: 1px solid var(--bord); }
+  .changer { border: 1px solid var(--vert); color: var(--vert); background: #fff; border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+  .accueil-lien { border: 0; background: none; font-size: 1.3rem; cursor: pointer; }
+  nav.sous { display: flex; background: var(--carte); border-bottom: 1px solid var(--bord); }
+  nav.sous button { flex: 1; padding: 12px 4px; border: 0; background: none; font: inherit; color: var(--sec); border-bottom: 3px solid transparent; cursor: pointer; }
+  nav.sous button.actif { color: var(--vert); border-color: var(--vert); font-weight: 700; }
+  .contenu { flex: 1; padding: 16px; }
+  .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+  .vue { display: none; } .vue.actif { display: block; }
+  .saisir { position: fixed; right: 16px; bottom: 16px; border: 0; border-radius: 999px; background: var(--vert); color: #fff; padding: 14px 20px; font: inherit; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.25); cursor: pointer; }
+</style>
+</head>
+<body>
+
+<!-- ACCUEIL : budget en haut, courses en bas (zone du pouce), pas de bouton Saisir -->
+<section class="ecran actif" id="accueil">
+  <header><h1>🧺 Panier Pesé</h1></header>
+  <div class="accueil-corps">
+    <button class="gros gros-budget accueil-budget" data-aller="budget">
+      <span class="icone">📊</span>
+      <span class="titre">Suivre mon budget</span>
+      <span class="detail">Balance de novembre</span>
+      <span class="solde pos">+ 187,40 €</span>
+      <span class="calcul">1 850,00 € entrées − 1 662,60 € sorties</span>
+    </button>
+    <button class="gros gros-courses" data-aller="courses">
+      <span class="icone">🛒</span>
+      <span class="titre">Faire mes courses</span>
+      <span class="detail">3 articles à acheter · Saisie de ticket</span>
+    </button>
+  </div>
+</section>
+
+<!-- MODE COURSES -->
+<section class="ecran" id="courses">
+  <header><h1>🛒 Faire mes courses</h1></header>
+  <div class="barre">
+    <button class="accueil-lien" data-aller="accueil" aria-label="Accueil">🏠</button>
+    <button class="changer" data-aller="budget">⇄ Budget</button>
+  </div>
+  <nav class="sous">
+    <button class="actif" data-vue="c-liste">Liste</button>
+    <button data-vue="c-ticket">Saisie ticket</button>
+  </nav>
+  <div class="contenu">
+    <div class="vue actif" id="c-liste">
+      <div class="carte">☐ Lait</div><div class="carte">☐ Pain</div><div class="carte">☐ Pommes</div>
+    </div>
+    <div class="vue" id="c-ticket"><div class="carte">Formulaire de saisie du ticket…</div></div>
+  </div>
+  <button class="saisir">＋ Saisir</button>
+</section>
+
+<!-- MODE BUDGET -->
+<section class="ecran" id="budget">
+  <header><h1>📊 Suivre mon budget</h1></header>
+  <div class="barre">
+    <button class="accueil-lien" data-aller="accueil" aria-label="Accueil">🏠</button>
+    <button class="changer" data-aller="courses">⇄ Courses</button>
+  </div>
+  <nav class="sous">
+    <button class="actif" data-vue="b-bilan">Bilan</button>
+    <button data-vue="b-projection">Projection</button>
+    <button data-vue="b-histo">Historique</button>
+  </nav>
+  <div class="contenu">
+    <div class="vue actif" id="b-bilan"><div class="carte">Contenu du bilan…</div></div>
+    <div class="vue" id="b-projection"><div class="carte">Contenu de la projection…</div></div>
+    <div class="vue" id="b-histo"><div class="carte">Contenu de l'historique…</div></div>
+  </div>
+  <button class="saisir">＋ Saisir</button>
+</section>
+
+<script>
+  document.querySelectorAll('[data-aller]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.ecran').forEach(e => e.classList.remove('actif'));
+    document.getElementById(b.dataset.aller).classList.add('actif');
+  }));
+  document.querySelectorAll('nav.sous button').forEach(b => b.addEventListener('click', () => {
+    const ecran = b.closest('.ecran');
+    ecran.querySelectorAll('nav.sous button').forEach(x => x.classList.toggle('actif', x === b));
+    ecran.querySelectorAll('.vue').forEach(v => v.classList.toggle('actif', v.id === b.dataset.vue));
+  }));
+</script>
+</body>
+</html>
