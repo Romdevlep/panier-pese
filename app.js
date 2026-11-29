@@ -2466,27 +2466,31 @@ function validerTicketSimule() {
     if (l.catId) totaux.set(l.catId, (totaux.get(l.catId) ?? 0) + l.cents);
   }
 
+  let ticket;
   if (simuMode === 'edition') {
     // Réédition : on remplace lignes du ticket + dépenses agrégées.
-    const t = tickets.find((x) => x.id === simuTicketEnEdition);
+    ticket = tickets.find((x) => x.id === simuTicketEnEdition);
+    if (!ticket) {
+      montrerToast('Ticket introuvable');
+      return;
+    }
     depenses = depenses.filter((d) => d.ticketId !== simuTicketEnEdition);
-    t.magasin = simuMagasin;
-    t.lignes = simuLignes;
-    t.labels = simuLabels;
+    ticket.magasin = simuMagasin;
+    ticket.lignes = simuLignes;
+    ticket.labels = simuLabels;
   } else {
-    const t = { id: nouvelId(), magasin: simuMagasin, date: dateLocale(),
-                lignes: simuLignes, labels: simuLabels,
-                source: 'test', creeLe: new Date().toISOString() };
-    tickets.push(t);
-    simuTicketEnEdition = t.id;
+    ticket = { id: nouvelId(), magasin: simuMagasin, date: dateLocale(),
+               lignes: simuLignes, labels: simuLabels,
+               source: 'test', creeLe: new Date().toISOString() };
+    tickets.push(ticket);
+    simuTicketEnEdition = ticket.id;
   }
 
-  const dateTicket = dateLocale();
   for (const [categorieId, cents] of totaux) {
     depenses.push({
-      id: nouvelId(), date: dateTicket, montant: cents, categorieId,
+      id: nouvelId(), date: ticket.date, montant: cents, categorieId,
       note: simuMagasin, source: 'test', ticketId: simuTicketEnEdition,
-      creeLe: new Date().toISOString(),
+      creeLe: ticket.creeLe,
     });
   }
   sauvegarder();
