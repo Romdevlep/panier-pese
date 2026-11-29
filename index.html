@@ -68,6 +68,13 @@
         <input id="champ-note" type="text" maxlength="80"
                placeholder="ex : Intermarché, boulangerie…">
 
+        <div id="labels-operation" hidden>
+          <label id="libelle-labels-operation">Labels (facultatifs)</label>
+          <div id="chips-labels-operation" class="chips" role="group"
+               aria-labelledby="libelle-labels-operation"></div>
+          <p class="info">Choisir plusieurs labels est possible.</p>
+        </div>
+
         <button type="submit" id="bouton-valider" class="bouton">Ajouter la dépense</button>
 
         <!-- ====== Simulation ticket — deviendra le vrai bouton photo en V2 ====== -->
