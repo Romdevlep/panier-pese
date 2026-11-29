@@ -93,6 +93,7 @@ let horizonProjection = HORIZON_PAR_DEFAUT;
 let categorieChoisie = null; // catégorie présélectionnée dans l'onglet Saisir
 let editionEnCours  = null;  // id de l'opération en cours de modification (sinon null)
 let editionType = 'depense';
+let labelsOperation = [];   // labels choisis pendant la modification d'une dépense manuelle
 let tickets = [];              // { id, magasin, date, lignes, source, creeLe }
 let simuTicketEnEdition = null; // id du ticket affiché (null = nouveau)
 let simuMode = 'creation';      // 'creation' | 'consultation' | 'edition'
@@ -707,6 +708,8 @@ function mettreAJourFormulaireType(type, categorieId) {
   const revenu = type === 'revenu';
   const select = $('champ-categorie');
   $('chips-categories').hidden = revenu;
+  $('labels-operation').hidden = revenu || !editionEnCours;
+  if (!revenu && editionEnCours) rendreChipsLabelsOperation();
   $('libelle-categorie-form').textContent = revenu ? 'Catégorie de revenu' : 'Catégorie de dépense';
   if (revenu) {
     select.innerHTML = '';
@@ -726,11 +729,37 @@ function mettreAJourFormulaireType(type, categorieId) {
   $('bouton-simu-ticket').hidden = revenu || Boolean(editionEnCours);
 }
 
+function rendreChipsLabelsOperation() {
+  const conteneur = $('chips-labels-operation');
+  conteneur.innerHTML = '';
+  const disponibles = labels.filter((label) =>
+    !label.archivee || labelsOperation.includes(label.id));
+  for (const label of disponibles) {
+    const choisie = labelsOperation.includes(label.id);
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'chip' + (choisie ? ' choisie' : '');
+    bouton.textContent = label.nom + (label.archivee ? ' (archivé)' : '');
+    bouton.setAttribute('aria-pressed', String(choisie));
+    bouton.style.borderColor = label.couleur || '#9e9e9e';
+    if (choisie) bouton.style.background = label.couleur || '#2e7d32';
+    bouton.addEventListener('click', () => {
+      labelsOperation = choisie
+        ? labelsOperation.filter((id) => id !== label.id)
+        : [...labelsOperation, label.id];
+      rendreChipsLabelsOperation();
+    });
+    conteneur.appendChild(bouton);
+  }
+  conteneur.hidden = disponibles.length === 0;
+}
+
 // Remet le formulaire "neuf" (sans toucher à la catégorie choisie :
 // on enchaîne souvent plusieurs achats de la même catégorie).
 function terminerEdition(avecFocus) {
   editionEnCours = null;
   editionType = 'depense';
+  labelsOperation = [];
   $('champ-id').value = '';
   $('champ-montant').value = '';
   $('champ-note').value = '';
@@ -748,6 +777,9 @@ function modifierOperation(id, type) {
   if (!operation) return;
   editionEnCours = id;
   editionType = type;
+  labelsOperation = type === 'depense' && !operation.ticketId
+    ? [...new Set(operation.labels || [])]
+    : [];
   $('select-type-operation').value = type;
   $('select-type-operation').disabled = true;
   mettreAJourFormulaireType(type, operation.categorieId);
@@ -1108,6 +1140,11 @@ function totalMoisEvolution(mois) {
 
   if (type === 'label') {
     let total = 0;
+    for (const depense of depenses) {
+      if (depense.ticketId || depense.date.slice(0, 7) !== mois ||
+          depense.date > dateLocale()) continue;
+      if (new Set(depense.labels || []).has(id)) total += depense.montant;
+    }
     for (const ticket of tickets) {
       if (ticket.date.slice(0, 7) !== mois || ticket.date > dateLocale()) continue;
       for (const ligne of ticket.lignes || []) {
@@ -1189,6 +1226,19 @@ function rendreBilan() {
 
   if (total > 0 && bilanDimension === 'label') {
     const parLabel = new Map();
+    for (const depense of depenses) {
+      if (depense.ticketId || depense.date < b.debut || depense.date > b.fin ||
+          depense.date > dateLocale()) continue;
+      for (const id of new Set(depense.labels || [])) {
+        const label = labelParId(id);
+        const nom = label ? label.nom : '(label supprimé)';
+        const actuel = parLabel.get(nom) || {
+          cents: 0, couleur: label ? label.couleur : '#9e9e9e',
+        };
+        actuel.cents += depense.montant;
+        parLabel.set(nom, actuel);
+      }
+    }
     for (const t of tickets) {
       if (t.date < b.debut || t.date > b.fin || t.date > dateLocale()) continue;
       for (const ligne of t.lignes || []) {
@@ -2645,6 +2695,7 @@ function demarrer() {
         operation.montant = centimes;
         operation.categorieId = categorieId;
         operation.note = note;
+        if (type === 'depense') operation.labels = [...new Set(labelsOperation)];
       }
       sauvegarder();
       afficherTotalMois();
