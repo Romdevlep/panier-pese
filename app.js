@@ -2270,9 +2270,15 @@ function rendreSimulation() {
   conteneur.innerHTML = '';
 
   const zones = [];
+  const categoriesDuTicket = new Set(simuLignes.map((l) => l.catId));
   zones.push({ id: '', nom: '❓ Non catégorisé' });
-  for (const cat of categories.filter((c) => !c.archivee)) {
-    zones.push({ id: cat.id, nom: cat.nom, couleur: couleurCategorie(cat) });
+  for (const cat of categories.filter((c) => !c.archivee || categoriesDuTicket.has(c.id))) {
+    zones.push({
+      id: cat.id,
+      nom: cat.nom + (cat.archivee ? ' (archivée)' : ''),
+      couleur: couleurCategorie(cat),
+      archivee: Boolean(cat.archivee),
+    });
   }
 
   for (const zone of zones) {
@@ -2280,7 +2286,7 @@ function rendreSimulation() {
     if (lignesZone.length === 0) continue;
 
     const groupe = document.createElement('div');
-    groupe.className = 'simu-groupe';
+    groupe.className = 'simu-groupe' + (zone.archivee ? ' archivee' : '');
     groupe.dataset.catId = zone.id;
 
     const titre = document.createElement('h3');
@@ -2369,7 +2375,8 @@ function brancherDeplacement(l, poignee) {
       ligne.style.transform =
         'translate(' + (ev.clientX - departX) + 'px,' + (ev.clientY - departY) + 'px)';
       const cible = document.elementFromPoint(ev.clientX, ev.clientY);
-      dest = cible ? cible.closest('.simu-groupe') : null;
+      const groupe = cible ? cible.closest('.simu-groupe') : null;
+      dest = groupe && !groupe.classList.contains('archivee') ? groupe : null;
       document.querySelectorAll('.simu-groupe')
         .forEach((z) => z.classList.toggle('survol', z === dest));
     };
