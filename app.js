@@ -120,7 +120,7 @@ function prefMois() {
 
 function prefAccueil() {
   const valeur = localStorage.getItem(CLE_PREF_ACCUEIL);
-  return ['bilan', 'projection', 'historique'].includes(valeur) ? valeur : 'bilan';
+  return ['accueil', 'bilan', 'projection', 'historique'].includes(valeur) ? valeur : 'accueil';
 }
 
 // Ajoute un zéro devant si nécessaire : 7 → '07'. Les mois et jours
@@ -629,8 +629,24 @@ function montrerToast(message) {
 
 /* ---------- 6. NAVIGATION PAR ONGLETS ---------- */
 
+// Chaque écran appartient à un mode ; l'accueil et les réglages n'en ont pas.
+const MODE_PAR_ONGLET = {
+  saisir: 'courses', simulation: 'courses',
+  bilan: 'budget', projection: 'budget', historique: 'budget',
+};
+let dernierOngletBudget = null;
+
 function afficherOnglet(nom) {
   if (nom !== 'reglages' && nom !== 'edition-categorie-label') ongletAvantReglages = nom;
+  const mode = MODE_PAR_ONGLET[nom] || null;
+  if (mode === 'budget') dernierOngletBudget = nom;
+  document.body.dataset.ecran = nom;
+  $('barre-mode').hidden = !mode;
+  $('titre-mode').textContent = mode === 'budget' ? '📊 Suivre mon budget' : '🛒 Faire mes courses';
+  $('bouton-changer-mode').textContent = mode === 'budget' ? '⇄ Courses' : '⇄ Budget';
+  $('bouton-changer-mode').dataset.cible = mode === 'budget' ? 'courses' : 'budget';
+  document.querySelector('nav').hidden = mode !== 'budget';
+  $('total-mois').hidden = mode !== 'budget';
   const reglagesOuverts = nom === 'reglages' || nom === 'edition-categorie-label';
   const boutonReglages = $('bouton-reglages');
   boutonReglages.setAttribute('aria-expanded', String(reglagesOuverts));
@@ -647,10 +663,38 @@ function afficherOnglet(nom) {
     section.hidden = section.id !== 'onglet-' + nom;
   }
   // Chaque onglet recharge son contenu à l'entrée (donc toujours à jour).
+  if (nom === 'accueil')    rendreAccueil();
   if (nom === 'historique') rendreHistorique();
   if (nom === 'bilan')      rendreBilan();
   if (nom === 'projection') rendreProjection();
   if (nom === 'reglages')   rendreReglages();
+}
+
+// Passe à un mode : le budget rouvre le dernier sous-onglet consulté.
+function afficherMode(mode) {
+  if (mode === 'budget') {
+    const pref = prefAccueil();
+    afficherOnglet(dernierOngletBudget || (pref === 'accueil' ? 'bilan' : pref));
+  } else {
+    afficherOnglet('saisir');
+  }
+}
+
+// Balance du mois (entrées − sorties) affichée sur le bouton Budget de l'accueil.
+function rendreAccueil() {
+  const bornes = bornesMoisCourant();
+  const revenusMois = revenuSurPeriode(bornes);
+  const depensesMois = totalSurPeriode(bornes);
+  const balance = revenusMois - depensesMois;
+  $('accueil-budget-mois').textContent = prefMois() === 'glissant'
+    ? 'Balance du ' + libellePeriode(bornes)
+    : 'Balance de ' + libelleMois(dateLocale().slice(0, 7));
+  const solde = $('accueil-budget-solde');
+  solde.textContent = formaterSolde(balance);
+  solde.classList.toggle('positif', balance > 0);
+  solde.classList.toggle('negatif', balance < 0);
+  $('accueil-budget-calcul').textContent =
+    formaterEuros(revenusMois) + ' entrées − ' + formaterEuros(depensesMois) + ' sorties';
 }
 
 /* ---------- 7. ONGLET SAISIR ---------- */
@@ -809,6 +853,7 @@ function afficherTotalMois() {
   $('total-mois').textContent = label + ' — Revenus ' + formaterEuros(revenusMois) +
     ' · Dépenses ' + formaterEuros(depensesMois) + ' · Solde ' +
     formaterSolde(revenusMois - depensesMois);
+  rendreAccueil();
 }
 
 /* ---------- 8. ONGLET HISTORIQUE ---------- */
@@ -2839,6 +2884,10 @@ function demarrer() {
     bouton.addEventListener('click', () => afficherOnglet(bouton.dataset.onglet));
   }
   $('bouton-saisir').addEventListener('click', () => afficherOnglet('saisir'));
+  $('bouton-changer-mode').addEventListener('click', (e) => afficherMode(e.currentTarget.dataset.cible));
+  for (const bouton of document.querySelectorAll('[data-mode]')) {
+    bouton.addEventListener('click', () => afficherMode(bouton.dataset.mode));
+  }
   $('bouton-reglages').addEventListener('click', () => {
     const nom = $('onglet-reglages').hidden && $('onglet-edition-categorie-label').hidden
       ? 'reglages'

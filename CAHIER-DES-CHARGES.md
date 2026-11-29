@@ -127,10 +127,14 @@ de dernière sauvegarde. Rotation conseillée : garder les 5 derniers exports
 datés.
 
 ### 3.9 Navigation et réglages
-La navigation principale propose les onglets Bilan, Projection et Historique.
-La saisie est une action accessible via un bouton dédié ; les Réglages sont
-accessibles depuis la roue dentée de l'en-tête. La page d'accueil peut être
-choisie parmi Bilan, Projection et Historique. Les préférences comprennent
+L'application s'ouvre par défaut sur un écran d'accueil à deux gros boutons de
+même taille : « Suivre mon budget » (affichant la balance du mois, entrées −
+sorties) et « Faire mes courses » (saisie de ticket). Un bouton ⇄ permet de
+passer d'un mode à l'autre. Le mode budget propose les sous-onglets Bilan,
+Projection et Historique, ainsi qu'un bouton dédié vers la saisie ; les
+Réglages sont accessibles depuis la roue dentée de l'en-tête. La page
+d'ouverture peut être choisie parmi l'écran d'accueil, Bilan, Projection et
+Historique. Les préférences comprennent
 également le mois calendaire/glissant et le solde de départ daté, verrouillé
 après enregistrement avec une option de déverrouillage exceptionnel. L'horizon
 se sélectionne dans Projection, de +1 à +12 mois. Zone de danger : effacement
