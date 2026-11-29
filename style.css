@@ -54,6 +54,44 @@ nav button.actif {
   color: var(--vert); font-weight: 600;
 }
 
+/* Barre du mode courant + bouton de bascule */
+.barre-mode {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 4px 16px;
+}
+.titre-mode { font-weight: 700; color: var(--vert); }
+.changer-mode {
+  border: 1px solid var(--vert); border-radius: 999px; padding: 8px 14px;
+  background: var(--carte); color: var(--vert); font-size: 0.95rem; font-weight: 600;
+}
+.changer-mode:focus-visible, .gros-bouton:focus-visible {
+  outline: 2px solid var(--vert); outline-offset: 2px;
+}
+
+/* Écran d'accueil : deux gros boutons de même taille */
+body[data-ecran="accueil"] header h1 { visibility: hidden; }
+.accueil {
+  display: flex; flex-direction: column; gap: 16px;
+  min-height: calc(100dvh - 120px);
+}
+.accueil-logo { text-align: center; padding: 8px 0 0; }
+.accueil-icone { font-size: 4rem; line-height: 1; }
+.accueil-nom { margin: 8px 0 0; font-size: 1.6rem; font-weight: 800; color: var(--vert); }
+.gros-bouton {
+  flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 6px;
+  padding: 20px; border: 1px solid var(--bord); border-radius: 20px;
+  background: var(--carte); color: var(--texte); text-align: left; font: inherit;
+  box-shadow: 0 2px 8px #0002;
+}
+.gros-bouton:active { transform: scale(0.98); }
+.gros-bouton-principal { background: var(--vert); border-color: var(--vert); color: #fff; }
+.gros-icone { font-size: 2rem; }
+.gros-titre { font-size: 1.3rem; font-weight: 700; }
+.gros-detail { font-size: 0.9rem; opacity: 0.8; }
+.gros-solde { font-size: 2.2rem; font-weight: 800; }
+.gros-solde.positif { color: var(--vert); }
+.gros-solde.negatif { color: var(--rouge); }
+
 main { padding: 8px 16px 96px; }
 .action-saisir {
   position: fixed; z-index: 20; right: max(16px, calc(50vw - 224px));

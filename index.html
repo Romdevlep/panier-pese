@@ -19,8 +19,14 @@
     <p id="total-mois" class="total-mois"></p>
   </header>
 
-  <!-- Navigation des vues consultées régulièrement -->
-  <nav>
+  <!-- Mode courant (Courses / Budget) et passage à l'autre mode -->
+  <div id="barre-mode" class="barre-mode" hidden>
+    <span id="titre-mode" class="titre-mode"></span>
+    <button id="bouton-changer-mode" type="button" class="changer-mode"></button>
+  </div>
+
+  <!-- Sous-onglets du mode Budget -->
+  <nav hidden>
     <button data-onglet="bilan">Bilan</button>
     <button data-onglet="projection">Projection</button>
     <button data-onglet="historique">Historique</button>
@@ -28,6 +34,26 @@
   <button id="bouton-saisir" type="button" class="action-saisir">＋ Saisir</button>
 
   <main>
+
+    <!-- ============ ACCUEIL : CHOIX DU MODE ============ -->
+    <section id="onglet-accueil" class="accueil" hidden>
+      <div class="accueil-logo">
+        <div class="accueil-icone" aria-hidden="true">🧺</div>
+        <p class="accueil-nom">Panier Pesé</p>
+      </div>
+      <button type="button" class="gros-bouton" data-mode="budget">
+        <span class="gros-icone" aria-hidden="true">📊</span>
+        <span class="gros-titre">Suivre mon budget</span>
+        <span id="accueil-budget-mois" class="gros-detail"></span>
+        <span id="accueil-budget-solde" class="gros-solde"></span>
+        <span id="accueil-budget-calcul" class="gros-detail"></span>
+      </button>
+      <button type="button" class="gros-bouton gros-bouton-principal" data-mode="courses">
+        <span class="gros-icone" aria-hidden="true">🛒</span>
+        <span class="gros-titre">Faire mes courses</span>
+        <span class="gros-detail">Saisie de ticket</span>
+      </button>
+    </section>
 
     <!-- ============ SAISIE EXPRESS ============ -->
     <section id="onglet-saisir">
@@ -270,6 +296,7 @@
         </select>
         <label for="select-pref-accueil">Page à l’ouverture</label>
         <select id="select-pref-accueil">
+          <option value="accueil">Écran d’accueil (choix du mode)</option>
           <option value="bilan">Bilan</option>
           <option value="projection">Projection</option>
           <option value="historique">Historique</option>

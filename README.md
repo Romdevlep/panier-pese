@@ -42,9 +42,12 @@ niveau de détail.
   catégorie ou par label (sans ligne « Sans label »), revenus par catégorie, courbe d'évolution
   sur 6 mois et projection séparée du solde futur ; les catégories et labels
   proposés dans l'évolution se choisissent dans leur écran de modification
-- 🧭 **Navigation et préférences** : onglets Bilan, Projection et Historique ;
-  bouton Saisir toujours accessible et Réglages via la roue dentée ; choix de
-  la page d'accueil parmi ces trois onglets
+- 🧭 **Navigation et préférences** : écran d'accueil à deux gros boutons
+  (« Suivre mon budget » avec la balance du mois, « Faire mes courses »),
+  bouton ⇄ pour passer d'un mode à l'autre, sous-onglets Bilan, Projection et
+  Historique en mode budget ; bouton Saisir accessible en mode budget et
+  Réglages via la roue dentée ; choix de la page d'ouverture (accueil par défaut,
+  ou Bilan, Projection, Historique)
 - 🔒 **100 % local** : les données ne quittent jamais l'appareil
 - 📥 Export / import JSON complet (opérations, catégories, abonnements et
   réglages budgétaires) et export CSV signé pour Excel
