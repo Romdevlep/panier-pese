@@ -57,7 +57,8 @@ présentée comme à confirmer et n'est pas comptée dans le solde projeté.
 
 ### 3.4 Tickets (saisies atomiques)
 Un ticket = une saisie complète : magasin, date, et la liste des lignes
-{libellé, montant, catégorie, labels}. L'historique affiche UNE ligne par
+{libellé, montant, catégorie, labels}. Avant validation, chaque ligne peut être
+ajoutée, supprimée et corrigée (libellé, montant, catégorie, labels). L'historique affiche UNE ligne par
 ticket (total, nombre de lignes, badges) ; un tap ouvre la fiche en lecture
 seule, avec bouton « Modifier » (l'édition ne doit pas être un accident) et
 bouton « Supprimer » (le ticket ET ses dépenses dérivées partent ensemble).
