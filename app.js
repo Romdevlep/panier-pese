@@ -1083,7 +1083,7 @@ function construireCarteEvolution(lignes) {
     }
     selectPerimetre.appendChild(groupeCategories);
   }
-  if (labelsSuivis.length) {
+  if (parLabel && labelsSuivis.length) {
     const groupeLabels = document.createElement('optgroup');
     groupeLabels.label = 'Labels';
     for (const label of labelsSuivis) {
@@ -1303,7 +1303,7 @@ function rendreBilan() {
       complement: formaterEuros(valeur.cents) + ' (' + Math.round((valeur.cents / total) * 100) + '%)',
     })).sort((a, x) => x.cents - a.cents);
     if (lignesLabels.length) {
-      conteneur.appendChild(construireCarteBarres('', lignesLabels));
+      conteneur.appendChild(construireCarteBarres('Répartition par label', lignesLabels));
     } else {
       const vide = document.createElement('p');
       vide.className = 'vide';
@@ -1333,7 +1333,7 @@ function rendreBilan() {
         };
       })
       .sort((a, x) => x.cents - a.cents);
-    conteneur.appendChild(construireCarteBarres('', lignes));
+    conteneur.appendChild(construireCarteBarres('Répartition par catégorie', lignes));
   }
 
   // — Évolution 6 mois : vue de tendance, toujours en MOIS CALENDARIRES,

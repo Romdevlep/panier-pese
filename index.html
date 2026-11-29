@@ -148,11 +148,14 @@
         <div id="bilan-resume" class="bilan-resume"></div>
       </div>
 
-      <select id="select-bilan-dimension" class="bilan-dimension"
-              aria-label="Choisir la répartition du bilan">
-        <option value="categorie">Répartition par catégorie</option>
-        <option value="label">Répartition par label</option>
-      </select>
+      <div class="carte">
+        <label for="select-bilan-dimension">Analyser par</label>
+        <select id="select-bilan-dimension" class="bilan-dimension">
+          <option value="categorie">Catégorie</option>
+          <option value="label">Label</option>
+        </select>
+        <p class="info">Ce choix s’applique à la répartition et à l’évolution ci-dessous.</p>
+      </div>
       <div id="bilan-contenu"></div>
     </section>
 
