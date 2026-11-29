@@ -2234,6 +2234,7 @@ function rendreSimulation() {
   $('bouton-simu-supprimer').hidden = (simuMode !== 'consultation');
   $('bouton-simu-abandonner').hidden = (simuMode === 'consultation');
   $('bouton-simu-abandonner').textContent = 'Abandonner';
+  $('bouton-simu-ajouter-ligne').hidden = simuMode === 'consultation';
 
      // — Badges d'état dans le titre (visu permanente demandée)
   const badges = etatLabelsTicket(simuLabels, simuLignes);
@@ -2302,6 +2303,7 @@ function rendreSimulation() {
 }
 
 let simuLigneChoisie = null; // la ligne en cours d'affectation via le picker
+let simuLigneNouvelle = false;
 
 // Construit une ligne : poignée (drag) + libellé (tap → picker) + prix.
 function construireLigneSimu(l) {
@@ -2392,64 +2394,120 @@ function brancherDeplacement(l, poignee) {
   });
 }
 
-// ---- Le picker : la liste des catégories EXISTANTES, en chips ----
-function ouvrirPicker(l) {
-  if (simuMode === 'consultation') return; // imperméable en lecture seule
-  simuLigneChoisie = l;
-  $('simu-picker-label').textContent = l.label;
+function rendrePickerCategories() {
+  if (!simuLigneChoisie) return;
   const liste = $('simu-picker-liste');
   liste.innerHTML = '';
-  for (const c of categories.filter((x) => !x.archivee)) {
+  for (const c of categories.filter((x) =>
+      !x.archivee || x.id === simuLigneChoisie.catId)) {
     const bouton = document.createElement('button');
     bouton.type = 'button';
-    bouton.className = 'chip' + (l.catId === c.id ? ' choisie' : '');
-    bouton.textContent = c.nom;
+    bouton.className = 'chip' + (simuLigneChoisie.catId === c.id ? ' choisie' : '');
+    bouton.textContent = c.nom + (c.archivee ? ' (archivée)' : '');
     bouton.style.borderColor = couleurCategorie(c);
     bouton.addEventListener('click', () => {
-      l.catId = c.id;           // re-taper la chip choisie = retirer la ligne ? non :
-      fermerPicker();
-      rendreSimulation();
+      simuLigneChoisie.catId = c.id;
+      rendrePickerCategories();
     });
     liste.appendChild(bouton);
   }
-  // Une chip « retirer la catégorie » si la ligne en a déjà une.
-  if (l.catId) {
+  if (simuLigneChoisie.catId) {
     const retirer = document.createElement('button');
     retirer.type = 'button';
     retirer.className = 'chip';
     retirer.textContent = '✕ non catégorisée';
-    retirer.addEventListener('click', () => { l.catId = null; fermerPicker(); rendreSimulation(); });
+    retirer.addEventListener('click', () => {
+      simuLigneChoisie.catId = null;
+      rendrePickerCategories();
+    });
     liste.appendChild(retirer);
   }
+}
+
+function rendrePickerLabels() {
+  if (!simuLigneChoisie) return;
   const rangéeLabels = $('simu-picker-labels');
   const infoLabels = $('simu-picker-labels-info');
   rangéeLabels.innerHTML = '';
-  const labelsActifs = labels.filter((x) => !x.archivee);
+  const labelsActifs = labels.filter((x) =>
+    !x.archivee || simuLigneChoisie.labels.includes(x.id));
   rangéeLabels.hidden = labelsActifs.length === 0;
   infoLabels.hidden = rangéeLabels.hidden;
   for (const lb of labelsActifs) {
     const chip = document.createElement('button');
     chip.type = 'button';
-    // ^ opérateur : la ternaire s'applique au className — garde-le comme ci-dessous
-    chip.className = 'chip' + ((l.labels || []).includes(lb.id) ? ' choisie' : '');
-    chip.textContent = lb.nom;
+    chip.className = 'chip' + (simuLigneChoisie.labels.includes(lb.id) ? ' choisie' : '');
+    chip.textContent = lb.nom + (lb.archivee ? ' (archivé)' : '');
     chip.style.borderColor = lb.couleur || '#9e9e9e';
-    if ((l.labels || []).includes(lb.id)) chip.style.background = lb.couleur || '#9e9e9e';
+    if (simuLigneChoisie.labels.includes(lb.id)) {
+      chip.style.background = lb.couleur || '#9e9e9e';
+    }
     chip.addEventListener('click', () => {
-      l.labels = (l.labels || []).includes(lb.id)
-        ? l.labels.filter((x) => x !== lb.id)
-        : [...(l.labels || []), lb.id];
-      rendreSimulation();
-      ouvrirPicker(l); // reste ouvert : plusieurs labels possibles
+      simuLigneChoisie.labels = simuLigneChoisie.labels.includes(lb.id)
+        ? simuLigneChoisie.labels.filter((x) => x !== lb.id)
+        : [...simuLigneChoisie.labels, lb.id];
+      rendrePickerLabels();
     });
     rangéeLabels.appendChild(chip);
   }
+}
+
+// Le picker travaille sur une copie afin que « Annuler » annule vraiment.
+function ouvrirPicker(l, nouvelle = false) {
+  if (simuMode === 'consultation') return;
+  simuLigneNouvelle = nouvelle;
+  simuLigneChoisie = {
+    id: l.id,
+    label: l.label,
+    cents: l.cents,
+    catId: l.catId ?? null,
+    labels: [...(l.labels || [])],
+  };
+  $('simu-picker-titre').textContent = nouvelle ? 'Ajouter une ligne' : 'Modifier la ligne';
+  $('simu-picker-libelle').value = l.label;
+  $('simu-picker-montant').value = l.cents > 0 ? (l.cents / 100).toFixed(2) : '';
+  $('simu-picker-supprimer').hidden = nouvelle;
+  rendrePickerCategories();
+  rendrePickerLabels();
   $('simu-picker').hidden = false;
   $('simu-picker').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  $('simu-picker-libelle').focus();
+}
+
+function enregistrerLignePicker() {
+  if (!simuLigneChoisie) return;
+  const libelle = $('simu-picker-libelle').value.trim();
+  const cents = parseMontant($('simu-picker-montant').value);
+  if (!libelle || cents === null) {
+    alert('Renseigne un libellé et un montant positif pour cette ligne.');
+    return;
+  }
+  const ligne = { ...simuLigneChoisie, label: libelle, cents };
+  if (simuLigneNouvelle) {
+    simuLignes.push(ligne);
+  } else {
+    const index = simuLignes.findIndex((candidate) => candidate.id === ligne.id);
+    if (index === -1) {
+      montrerToast('Ligne introuvable');
+      return;
+    }
+    simuLignes[index] = ligne;
+  }
+  fermerPicker();
+  rendreSimulation();
+}
+
+function supprimerLignePicker() {
+  if (!simuLigneChoisie || simuLigneNouvelle) return;
+  if (!confirm('Supprimer cette ligne du ticket ?')) return;
+  simuLignes = simuLignes.filter((ligne) => ligne.id !== simuLigneChoisie.id);
+  fermerPicker();
+  rendreSimulation();
 }
 
 function fermerPicker() {
   simuLigneChoisie = null;
+  simuLigneNouvelle = false;
   $('simu-picker').hidden = true;
 }
 
@@ -2457,6 +2515,10 @@ function fermerPicker() {
 // en dépenses réelles (une par catégorie), marquées ticketId — ainsi
 // l'historique montre UNE saisie, et la réédition peut remplacer proprement.
 function validerTicketSimule() {
+  if (simuLignes.length === 0) {
+    alert('Ajoute au moins une ligne avant de valider le ticket.');
+    return;
+  }
   const restantes = simuLignes.filter((l) => l.catId === null).length;
   if (restantes > 0 &&
       !confirm(restantes + ' ligne(s) non catégorisée(s) ne compteront pas dans le total. Continuer ?')) return;
@@ -2914,6 +2976,11 @@ function demarrer() {
     afficherOnglet('saisir'); // depuis une fiche, l'historique est plus naturel :
   });                          // remplace par 'historique' si tu préfères
   $('simu-picker-fermer').addEventListener('click', fermerPicker);
+  $('simu-picker-enregistrer').addEventListener('click', enregistrerLignePicker);
+  $('simu-picker-supprimer').addEventListener('click', supprimerLignePicker);
+  $('bouton-simu-ajouter-ligne').addEventListener('click', () => {
+    ouvrirPicker({ id: nouvelId(), label: '', cents: 0, catId: null, labels: [] }, true);
+  });
   $('bouton-simu-valider').addEventListener('click', validerTicketSimule);
   $('bouton-simu-modifier').addEventListener('click', () => {
     simuMode = 'edition';

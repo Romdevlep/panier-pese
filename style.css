@@ -292,6 +292,8 @@ input:focus, select:focus { outline: 2px solid var(--vert); border-color: var(--
   z-index: 20; position: relative;
 }
 .simu-ligne small { color: var(--texte-secondaire); }
+#simu-picker h3 { margin-top: 0; }
+#simu-picker .bouton { margin-top: 8px; }
 
 /* ---------- Labels ---------- */
 .badge {
