@@ -3290,11 +3290,20 @@ function demarrer() {
     sauvegarder();
     mettreAJourFormulaireSoldeInitial();
   });
+  const couleursCreation = {};
   for (const type of ['categorie', 'label']) {
     const formulaire = $('form-' + type);
     const bouton = $('bouton-ajouter-' + type);
     bouton.addEventListener('click', () => {
       formulaire.reset();
+      const collection = type === 'categorie' ? categories : labels;
+      const palette = type === 'categorie' ? PALETTE_CATEGORIES : PALETTE_LABELS;
+      couleursCreation[type] = palette[collection.length % palette.length];
+      $('selecteur-couleur-' + type).replaceChildren(creerSelecteurCouleur(
+        couleursCreation[type],
+        (couleur) => { couleursCreation[type] = couleur; },
+        type === 'categorie' ? 'la catégorie' : 'le label'
+      ));
       formulaire.hidden = false;
       bouton.setAttribute('aria-expanded', 'true');
       $('champ-nom-' + type).focus();
@@ -3314,9 +3323,9 @@ function demarrer() {
     categories.push({
       id: nouvelId(),
       nom,
-      couleur: PALETTE_CATEGORIES[categories.length % PALETTE_CATEGORIES.length],
+      couleur: couleursCreation.categorie,
       archivee: false,
-      suiviEvolution: true,
+      suiviEvolution: $('champ-suivi-categorie').checked,
     });
 
     sauvegarder();
@@ -3411,9 +3420,9 @@ function demarrer() {
     }
     labels.push({
       id: nouvelId(), nom,
-      couleur: PALETTE_LABELS[labels.length % PALETTE_LABELS.length],
+      couleur: couleursCreation.label,
       archivee: false,
-      suiviEvolution: true,
+      suiviEvolution: $('champ-suivi-label').checked,
     });
     sauvegarder();
     $('bouton-annuler-label').click();
