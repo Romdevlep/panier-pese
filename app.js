@@ -26,9 +26,9 @@ const CLE_SOLDE_INITIAL  = 'pp_solde_initial';
 const CLE_DATE_SOLDE_INITIAL = 'pp_date_solde_initial';
 const CLE_SOLDE_INITIAL_VERROUILLE = 'pp_solde_initial_verrouille';
 const CLE_HORIZON_PROJECTION = 'pp_horizon_projection';
-const CLE_REVENU_MOYEN_TEST = 'pp_revenu_moyen_test';
+const CLE_REVENU_MOYEN = 'pp_revenu_moyen_test';
 const HORIZON_PAR_DEFAUT = 3;
-const REVENU_MOYEN_TEST_DEFAUT = 200000;
+const REVENU_MOYEN_DEFAUT = 200000;
 
 const COULEURS_CHOIX = [
   { nom: 'Vert', valeur: '#2e7d32' },
@@ -107,6 +107,7 @@ let simuAideVisible = false;
 let fermerPaletteCouleurActive = null;
 let ongletAvantReglages = null;
 let editionCategorieLabel = null;
+let editionAbonnement = null;
 
 /* ---------- 3. OUTILS GÉNÉRAUX ---------- */
 
@@ -643,11 +644,17 @@ const MODE_PAR_ONGLET = {
   'liste-courses': 'courses', saisir: 'courses', simulation: 'courses',
   bilan: 'budget', projection: 'budget', historique: 'budget',
 };
+const ONGLET_REGLAGES = new Set([
+  'reglages', 'reglages-preferences', 'reglages-recurrents',
+  'reglages-categories', 'reglages-labels', 'reglages-categories-revenus',
+  'reglages-sauvegarde', 'reglages-initialisation', 'reglages-zone-danger',
+  'edition-categorie-label',
+]);
 let dernierOngletBudget = null;
 let dernierOngletCourses = 'saisir';
 
 function afficherOnglet(nom) {
-  if (nom !== 'reglages' && nom !== 'edition-categorie-label') ongletAvantReglages = nom;
+  if (!ONGLET_REGLAGES.has(nom)) ongletAvantReglages = nom;
   const mode = MODE_PAR_ONGLET[nom] || null;
   if (mode === 'budget') dernierOngletBudget = nom;
   if (mode === 'courses' && nom !== 'simulation') dernierOngletCourses = nom;
@@ -658,7 +665,7 @@ function afficherOnglet(nom) {
   $('bouton-changer-mode').dataset.cible = mode === 'budget' ? 'courses' : 'budget';
   document.querySelector('nav').hidden = mode === null;
   $('total-mois').hidden = mode !== 'budget';
-  const reglagesOuverts = nom === 'reglages' || nom === 'edition-categorie-label';
+  const reglagesOuverts = ONGLET_REGLAGES.has(nom);
   const boutonReglages = $('bouton-reglages');
   boutonReglages.setAttribute('aria-expanded', String(reglagesOuverts));
   boutonReglages.setAttribute('aria-label',
@@ -680,7 +687,7 @@ function afficherOnglet(nom) {
   if (nom === 'historique') rendreHistorique();
   if (nom === 'bilan')      rendreBilan();
   if (nom === 'projection') rendreProjection();
-  if (nom === 'reglages')   rendreReglages();
+  if (ONGLET_REGLAGES.has(nom)) rendreReglages();
 }
 
 // Passe à un mode : le budget rouvre le dernier sous-onglet consulté.
@@ -1619,7 +1626,7 @@ function construireCarteProjection() {
   const depensesRecurrentes = recurrents.filter((e) => e.type === 'depense');
   if (depensesRecurrentes.length) {
     ajouterLigne(
-      'Abonnements',
+      'Récurrents',
       'depense',
       depensesRecurrentes.reduce((total, e) => total + e.montant, 0),
       depensesRecurrentes.length + ' échéance(s) sur la période'
@@ -1985,26 +1992,60 @@ function rendreAbonnements() {
       sauvegarder();
       rafraichirTout();
     });
+    const modifier = document.createElement('button');
+    modifier.type = 'button';
+    modifier.textContent = '✏️';
+    modifier.title = 'Modifier le récurrent ' + abonnement.nom;
+    modifier.setAttribute('aria-label', modifier.title);
+    modifier.addEventListener('click', () => ouvrirEditionAbonnement(abonnement));
     const supprimer = document.createElement('button');
     supprimer.type = 'button';
     supprimer.textContent = '🗑️';
-    supprimer.title = 'Supprimer l’abonnement';
+    supprimer.title = 'Supprimer le récurrent';
     supprimer.addEventListener('click', () => {
-      if (!confirm('Supprimer l’abonnement « ' + abonnement.nom + ' » ?')) return;
+      if (!confirm('Supprimer le récurrent « ' + abonnement.nom + ' » ?')) return;
       abonnements = abonnements.filter((a) => a.id !== abonnement.id);
       sauvegarder();
       rafraichirTout();
     });
-    boutons.append(suspendre, supprimer);
+    boutons.append(modifier, suspendre, supprimer);
     ligne.append(detail, boutons);
     conteneur.appendChild(ligne);
   }
   if (!abonnements.length) {
     const vide = document.createElement('p');
     vide.className = 'vide';
-    vide.textContent = 'Aucun abonnement enregistré.';
+    vide.textContent = 'Aucun récurrent enregistré.';
     conteneur.appendChild(vide);
   }
+}
+
+function ouvrirEditionAbonnement(abonnement) {
+  editionAbonnement = abonnement.id;
+  $('details-abonnement').open = true;
+  $('resume-form-abonnement').textContent = 'Modifier un récurrent';
+  $('champ-nom-abonnement').value = abonnement.nom;
+  $('select-type-abonnement').value = abonnement.type;
+  remplirCategoriesAbonnement(abonnement.type);
+  $('select-categorie-abonnement').value = abonnement.categorieId;
+  $('champ-montant-abonnement').value = (abonnement.montant / 100).toFixed(2);
+  $('select-frequence-abonnement').value = abonnement.frequence;
+  $('champ-date-abonnement').value = datePourAffichage(abonnement.prochaineDate);
+  $('bouton-valider-abonnement').textContent = 'Enregistrer les modifications';
+  $('bouton-annuler-edition-abonnement').hidden = false;
+  $('champ-nom-abonnement').focus();
+}
+
+function annulerEditionAbonnement() {
+  editionAbonnement = null;
+  $('form-abonnement').reset();
+  $('select-type-abonnement').value = 'depense';
+  $('select-frequence-abonnement').value = 'mensuelle';
+  $('champ-date-abonnement').value = datePourAffichage(dateDefautAbonnement());
+  remplirCategoriesAbonnement('depense');
+  $('resume-form-abonnement').textContent = 'Ajouter un récurrent';
+  $('bouton-valider-abonnement').textContent = 'Créer le récurrent';
+  $('bouton-annuler-edition-abonnement').hidden = true;
 }
 
 /* ---------- 11. SAUVEGARDE / RESTAURATION (export · import) ---------- */
@@ -2312,13 +2353,13 @@ async function importerJSON(fichier) {
         depensesValides.length + ' dépenses, ' + revenusValides.length + ' revenus, ' +
         ticketsValides.length + ' tickets, ' + listeCoursesValide.length +
         ' produits dans la liste, ' + labelsValides.length + ' labels et ' +
-        abonnementsValides.length + ' abonnements)\nRejetés : ' +
+        abonnementsValides.length + ' récurrents)\nRejetés : ' +
         rejetes.categories + ' catégorie(s), ' +
         rejetes.categoriesRevenus + ' catégorie(s) de revenus, ' +
         rejetes.depenses + ' dépense(s), ' + rejetes.revenus + ' revenu(s), ' +
         rejetes.tickets + ' ticket(s), ' + rejetes.listeCourses +
         ' produit(s) de liste, ' + rejetes.labels + ' label(s) et ' +
-        rejetes.abonnements + ' abonnement(s).')) return;
+        rejetes.abonnements + ' récurrent(s).')) return;
 
     categories = categoriesValides;
     depenses = depensesValides;
@@ -2340,7 +2381,7 @@ async function importerJSON(fichier) {
     rafraichirTout();
     montrerToast('Import réussi : ' + depenses.length + ' dépenses, ' +
       revenus.length + ' revenus, ' + abonnements.length +
-      ' abonnements et ' + listeCourses.length + ' produits ✔');
+      ' récurrents et ' + listeCourses.length + ' produits ✔');
   } catch {
     alert('Fichier illisible ou format inattendu.');
   }
@@ -2390,16 +2431,16 @@ const MOIS_HISTORIQUE_TEST = 6;
 const TICKETS_PAR_MOIS_TEST = 3;
 
 function installerJeuDeTest() {
-  const revenuMensuelMoyen = parseMontant($('champ-revenu-moyen-test').value);
+  const revenuMensuelMoyen = parseMontant($('champ-revenu-moyen').value);
   if (revenuMensuelMoyen === null) {
     alert('Saisis un revenu mensuel moyen valide.');
     return;
   }
   if (!confirm('Installer le jeu de test ?\n\nEfface toutes les données actuelles, puis crée deux dépenses unitaires, ' +
       (MOIS_HISTORIQUE_TEST * TICKETS_PAR_MOIS_TEST) + ' tickets (' + TICKETS_PAR_MOIS_TEST +
-      ' par mois sur ' + MOIS_HISTORIQUE_TEST + ' mois), six revenus mensuels et des abonnements fictifs.\nRevenu mensuel moyen : ' +
+      ' par mois sur ' + MOIS_HISTORIQUE_TEST + ' mois), six revenus mensuels et des récurrents fictifs.\nSalaire net moyen : ' +
       formaterEuros(revenuMensuelMoyen) + '.')) return;
-  localStorage.setItem(CLE_REVENU_MOYEN_TEST, String(revenuMensuelMoyen));
+  localStorage.setItem(CLE_REVENU_MOYEN, String(revenuMensuelMoyen));
 
   // 1. Efface les données budgétaires, en conservant le paramètre du générateur.
   localStorage.removeItem(CLE_DEPENSES);
@@ -3012,13 +3053,22 @@ function demarrer() {
     bouton.addEventListener('click', () => afficherMode(bouton.dataset.mode));
   }
   $('bouton-reglages').addEventListener('click', () => {
-    const nom = $('onglet-reglages').hidden && $('onglet-edition-categorie-label').hidden
-      ? 'reglages'
-      : (ongletAvantReglages || prefAccueil());
+    const nom = ONGLET_REGLAGES.has(
+      document.body.dataset.ecran.replace(/^onglet-/, '')
+    ) ? (ongletAvantReglages || prefAccueil()) : 'reglages';
     afficherOnglet(nom);
   });
+  for (const bouton of document.querySelectorAll('[data-ecran-reglages]')) {
+    bouton.addEventListener('click', () => afficherOnglet(bouton.dataset.ecranReglages));
+  }
+  for (const bouton of document.querySelectorAll('[data-retour-reglages]')) {
+    bouton.addEventListener('click', () => afficherOnglet('reglages'));
+  }
 
-  $('bouton-annuler-edition-categorie-label').addEventListener('click', () => afficherOnglet('reglages'));
+  $('bouton-annuler-edition-categorie-label').addEventListener('click', () => {
+    afficherOnglet(editionCategorieLabel && editionCategorieLabel.type === 'label'
+      ? 'reglages-labels' : 'reglages-categories');
+  });
   $('form-edition-categorie-label').addEventListener('submit', (e) => {
     e.preventDefault();
     if (!editionCategorieLabel) return;
@@ -3036,7 +3086,7 @@ function demarrer() {
     sauvegarder();
     peuplerSelectCategories();
     rendreChips();
-    afficherOnglet('reglages');
+    afficherOnglet(type === 'label' ? 'reglages-labels' : 'reglages-categories');
     montrerToast('Modification enregistrée ✔');
   });
 
@@ -3220,22 +3270,31 @@ function demarrer() {
       alert('La prochaine échéance doit être comprise entre aujourd’hui et la fin de la projection.');
       return;
     }
-    const [annee, mois, jour] = prochaineDate.split('-').map(Number);
-    abonnements.push({
-      id: nouvelId(), nom, montant, type, categorieId,
-      frequence: $('select-frequence-abonnement').value,
-      prochaineDate, jourMois: jour, moisAnnee: mois - 1,
-      archivee: false, creeLe: new Date().toISOString(),
-    });
+    const [, mois, jour] = prochaineDate.split('-').map(Number);
+    const recurrent = editionAbonnement
+      ? abonnements.find((abonnement) => abonnement.id === editionAbonnement)
+      : null;
+    if (recurrent) {
+      Object.assign(recurrent, {
+        nom, montant, type, categorieId,
+        frequence: $('select-frequence-abonnement').value,
+        prochaineDate, jourMois: jour, moisAnnee: mois - 1,
+      });
+    } else {
+      abonnements.push({
+        id: nouvelId(), nom, montant, type, categorieId,
+        frequence: $('select-frequence-abonnement').value,
+        prochaineDate, jourMois: jour, moisAnnee: mois - 1,
+        archivee: false, creeLe: new Date().toISOString(),
+      });
+    }
     sauvegarder();
-    this.reset();
-    $('select-type-abonnement').value = 'depense';
-    $('select-frequence-abonnement').value = 'mensuelle';
-    $('champ-date-abonnement').value = datePourAffichage(dateDefautAbonnement());
-    remplirCategoriesAbonnement('depense');
+    annulerEditionAbonnement();
+    $('details-abonnement').open = false;
     rafraichirTout();
-    montrerToast('Abonnement ajouté ✔');
+    montrerToast(recurrent ? 'Récurrent modifié ✔' : 'Récurrent ajouté ✔');
   });
+  $('bouton-annuler-edition-abonnement').addEventListener('click', annulerEditionAbonnement);
 
   // — Labels
   $('form-label').addEventListener('submit', (e) => {
@@ -3274,12 +3333,12 @@ function demarrer() {
     localStorage.removeItem(CLE_DATE_SOLDE_INITIAL);
     localStorage.removeItem(CLE_SOLDE_INITIAL_VERROUILLE);
     localStorage.removeItem(CLE_HORIZON_PROJECTION);
-    localStorage.removeItem(CLE_REVENU_MOYEN_TEST);
+    localStorage.removeItem(CLE_REVENU_MOYEN);
     localStorage.removeItem(CLE_TICKETS);
     localStorage.removeItem(CLE_LISTE_COURSES);
     localStorage.removeItem(CLE_LABELS);
     localStorage.removeItem(CLE_DERNIER_EXPORT);
-    $('champ-revenu-moyen-test').value = (REVENU_MOYEN_TEST_DEFAUT / 100).toFixed(2);
+    $('champ-revenu-moyen').value = (REVENU_MOYEN_DEFAUT / 100).toFixed(2);
     chargerDepuisStockage();
     categorieChoisie = null;
     rafraichirTout();
@@ -3330,21 +3389,21 @@ function demarrer() {
   });
 
   // — Outils de test (À RETIRER en version finale)
-  const revenuMoyenTestEnregistre = localStorage.getItem(CLE_REVENU_MOYEN_TEST);
-  const revenuMoyenTestCentimes = revenuMoyenTestEnregistre === null
-    ? REVENU_MOYEN_TEST_DEFAUT : Number(revenuMoyenTestEnregistre);
-  $('champ-revenu-moyen-test').value = (Number.isSafeInteger(revenuMoyenTestCentimes) &&
-    revenuMoyenTestCentimes > 0 ? revenuMoyenTestCentimes : REVENU_MOYEN_TEST_DEFAUT) / 100;
-  $('champ-revenu-moyen-test').addEventListener('change', function () {
+  const revenuMoyenEnregistre = localStorage.getItem(CLE_REVENU_MOYEN);
+  const revenuMoyenCentimes = revenuMoyenEnregistre === null
+    ? REVENU_MOYEN_DEFAUT : Number(revenuMoyenEnregistre);
+  $('champ-revenu-moyen').value = (Number.isSafeInteger(revenuMoyenCentimes) &&
+    revenuMoyenCentimes > 0 ? revenuMoyenCentimes : REVENU_MOYEN_DEFAUT) / 100;
+  $('champ-revenu-moyen').addEventListener('change', function () {
     const montant = parseMontant(this.value);
     if (montant === null) {
       alert('Saisis un revenu mensuel moyen valide.');
-      this.value = (REVENU_MOYEN_TEST_DEFAUT / 100).toFixed(2);
-      localStorage.setItem(CLE_REVENU_MOYEN_TEST, String(REVENU_MOYEN_TEST_DEFAUT));
+      this.value = (REVENU_MOYEN_DEFAUT / 100).toFixed(2);
+      localStorage.setItem(CLE_REVENU_MOYEN, String(REVENU_MOYEN_DEFAUT));
       return;
     }
     this.value = (montant / 100).toFixed(2);
-    localStorage.setItem(CLE_REVENU_MOYEN_TEST, String(montant));
+    localStorage.setItem(CLE_REVENU_MOYEN, String(montant));
   });
   $('bouton-jeu-test').addEventListener('click', installerJeuDeTest);
   $('bouton-purge-test').addEventListener('click', purgerDonneesTest);
