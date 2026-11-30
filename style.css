@@ -107,6 +107,8 @@ main { padding: 8px 16px 96px; }
 }
 .carte h2 { margin: 0 0 10px; font-size: 1.05rem; }
 .carte h3 { margin: 14px 0 4px; font-size: 0.9rem; color: var(--texte-secondaire); }
+.menu-reglages { display: grid; gap: 8px; }
+.retour-reglages { margin: 0 0 14px; }
 
 /* ---------- Formulaires ---------- */
 label { display: block; margin: 12px 0 4px; font-size: 0.9rem; color: var(--texte-secondaire); }

@@ -25,7 +25,7 @@ niveau de détail.
   des tickets précédents et validation d’achat avec confirmation
 - 💶 **Budget global** : saisie des dépenses et des revenus, avec des
   catégories distinctes
-- 🔁 **Abonnements** : échéances hebdomadaires, mensuelles ou annuelles
+- 🔁 **Récurrents** : échéances hebdomadaires, mensuelles ou annuelles
   projetées à l’avance ; chaque échéance est confirmée à son arrivée avant
   d’être ajoutée à l’historique
 - 📈 **Projection du solde** : solde de départ daté et verrouillé après
@@ -49,11 +49,13 @@ niveau de détail.
   bouton ⇄ pour passer d'un mode à l'autre, onglets Liste et Saisie ticket
   en mode courses, sous-onglets Bilan, Projection et Historique en mode budget ;
   bouton Saisir accessible en mode budget et
-  Réglages via la roue dentée ; choix de la page d'ouverture (accueil par défaut,
-  ou Bilan, Projection, Historique)
+  Réglages via la roue dentée, répartis en écrans Préférences, Récurrents,
+  Catégories, Labels, Catégories de revenus, Sauvegarde, Initialisation et Zone
+  de danger ; choix de la page d'ouverture (accueil par défaut, ou Bilan,
+  Projection, Historique)
 - 🔒 **100 % local** : les données ne quittent jamais l'appareil
 - 📥 Export / import JSON complet (opérations, catégories, liste de courses,
-  abonnements et réglages budgétaires) et export CSV signé pour Excel
+  récurrents et réglages budgétaires) et export CSV signé pour Excel
 
 ## État du projet
 
@@ -79,12 +81,14 @@ niveau de détail.
   d'écrire le gros œuvre. Presque tout le prototype survit en phase D.
 - **Comment tester ?** Ouvrir `index.html` dans un navigateur. Un jeu de test
   reproductible (2 dépenses unitaires, 18 tickets répartis sur 6 mois, revenus
-  et abonnements) est disponible dans **Réglages → Zone de danger** ; le revenu
-  mensuel moyen du jeu est paramétrable sur place. Pour essayer la simulation
+  et récurrents) est disponible dans **Réglages → Zone de danger** ; le salaire
+  net moyen se règle dans **Réglages → Préférences** et sert aux revenus du jeu
+  et à leur projection future. Pour essayer la simulation
   d'un ticket, aller dans **Saisir** et cliquer sur **Simuler un ticket (V2)**.
   La simulation de ticket concerne les dépenses ; le bouton n’apparaît pas pour
   la saisie des revenus ni pendant la modification d’une opération.
   Pour essayer le budget global, saisir un revenu, régler le solde de départ
-  et l’horizon dans **Réglages**, puis ajouter un abonnement avec une échéance
+  dans **Réglages → Initialisation** et l’horizon dans **Projection**, puis
+  ajouter un récurrent avec une échéance
   comprise dans cet horizon. Ses prévisions apparaissent au **Bilan** ; elles
   ne deviennent des opérations réelles qu’après confirmation à l’échéance.
