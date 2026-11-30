@@ -1280,33 +1280,58 @@ function construireCarteEvolution(lignes) {
   selectPerimetre.id = 'select-evolution-perimetre';
   selectPerimetre.setAttribute('aria-label', 'Périmètre de l’évolution');
   const parLabel = bilanDimension === 'label';
-  if (!parLabel) {
-    selectPerimetre.appendChild(new Option('Catégories non suivies', 'non-suivies'));
+  const b = bornesBilan();
+  const totauxCategories = new Map();
+  for (const depense of depenses) {
+    if (depense.date < b.debut || depense.date > b.fin || depense.date > dateLocale()) continue;
+    totauxCategories.set(depense.categorieId,
+      (totauxCategories.get(depense.categorieId) ?? 0) + depense.montant);
   }
-
-  const categoriesSuivies = categories.filter((c) => c.suiviEvolution !== false);
-  const labelsSuivis = labels.filter((l) => l.suiviEvolution !== false);
+  const totauxLabels = new Map();
+  for (const depense of depenses) {
+    if (depense.ticketId || depense.date < b.debut || depense.date > b.fin ||
+        depense.date > dateLocale()) continue;
+    for (const id of new Set(depense.labels || [])) {
+      totauxLabels.set(id, (totauxLabels.get(id) ?? 0) + depense.montant);
+    }
+  }
+  for (const ticket of tickets) {
+    if (ticket.date < b.debut || ticket.date > b.fin || ticket.date > dateLocale()) continue;
+    for (const ligne of ticket.lignes || []) {
+      for (const id of new Set([...(ticket.labels || []), ...(ligne.labels || [])])) {
+        totauxLabels.set(id, (totauxLabels.get(id) ?? 0) + ligne.cents);
+      }
+    }
+  }
+  const categoriesSuivies = categories
+    .filter((c) => c.suiviEvolution !== false && totauxCategories.has(c.id))
+    .sort((a, z) => totauxCategories.get(z.id) - totauxCategories.get(a.id));
+  const labelsSuivis = labels
+    .filter((l) => l.suiviEvolution !== false && totauxLabels.has(l.id))
+    .sort((a, z) => totauxLabels.get(z.id) - totauxLabels.get(a.id));
   if (!parLabel && categoriesSuivies.length) {
-    const groupeCategories = document.createElement('optgroup');
-    groupeCategories.label = 'Catégories';
     for (const categorie of categoriesSuivies) {
-      groupeCategories.appendChild(new Option(
+      selectPerimetre.appendChild(new Option(
         categorie.nom + (categorie.archivee ? ' (archivée)' : ''),
         'categorie:' + categorie.id
       ));
     }
-    selectPerimetre.appendChild(groupeCategories);
   }
   if (parLabel && labelsSuivis.length) {
-    const groupeLabels = document.createElement('optgroup');
-    groupeLabels.label = 'Labels';
     for (const label of labelsSuivis) {
-      groupeLabels.appendChild(new Option(
+      selectPerimetre.appendChild(new Option(
         label.nom + (label.archivee ? ' (archivé)' : ''),
         'label:' + label.id
       ));
     }
-    selectPerimetre.appendChild(groupeLabels);
+  }
+  if (!parLabel) {
+    selectPerimetre.appendChild(new Option('Catégories non suivies', 'non-suivies'));
+  } else {
+    selectPerimetre.appendChild(new Option('Labels non suivis', 'labels-non-suivis'));
+  }
+  if (![...selectPerimetre.options].some((option) => option.value === bilanPerimetre)) {
+    bilanPerimetre = parLabel ? 'labels-non-suivis' : 'non-suivies';
   }
   selectPerimetre.value = bilanPerimetre;
   carte.appendChild(libellePerimetre);
@@ -1419,6 +1444,28 @@ function totalMoisEvolution(mois) {
           categorie && categorie.suiviEvolution === false;
       })
       .reduce((somme, d) => somme + d.montant, 0);
+  }
+  if (bilanPerimetre === 'labels-non-suivis') {
+    let total = 0;
+    for (const depense of depenses) {
+      if (depense.ticketId || depense.date.slice(0, 7) !== mois ||
+          depense.date > dateLocale()) continue;
+      if ((depense.labels || []).some((id) => {
+        const label = labelParId(id);
+        return label && label.suiviEvolution === false;
+      })) total += depense.montant;
+    }
+    for (const ticket of tickets) {
+      if (ticket.date.slice(0, 7) !== mois || ticket.date > dateLocale()) continue;
+      for (const ligne of ticket.lignes || []) {
+        const ids = new Set([...(ticket.labels || []), ...(ligne.labels || [])]);
+        if ([...ids].some((id) => {
+          const label = labelParId(id);
+          return label && label.suiviEvolution === false;
+        })) total += ligne.cents;
+      }
+    }
+    return total;
   }
 
   const [type, id] = bilanPerimetre.split(':');
@@ -1605,9 +1652,11 @@ function rendreBilan() {
 
   // — Évolution : vue de tendance, toujours en MOIS CALENDARIRES,
   //   ancrée sur aujourd'hui (indépendante de la période sélectionnée).
-  if (bilanDimension === 'label' && !bilanPerimetre.startsWith('label:')) {
+  if (bilanDimension === 'label' &&
+      !bilanPerimetre.startsWith('label:') &&
+      bilanPerimetre !== 'labels-non-suivis') {
     const premier = labels.find((l) => l.suiviEvolution !== false);
-    bilanPerimetre = premier ? 'label:' + premier.id : 'tout';
+    bilanPerimetre = premier ? 'label:' + premier.id : 'labels-non-suivis';
   } else if (bilanDimension === 'categorie' &&
       (bilanPerimetre === 'tout' || bilanPerimetre.startsWith('label:'))) {
     bilanPerimetre = 'non-suivies';
