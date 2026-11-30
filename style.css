@@ -84,6 +84,9 @@ body[data-ecran="accueil"] header h1 { visibility: hidden; }
   object-fit: contain; border-radius: 20px;
 }
 .accueil-nom { margin: 8px 0 0; font-size: 1.6rem; font-weight: 800; color: var(--vert); }
+.accueil-signature {
+  margin: 4px 0 0; color: var(--texte-secondaire); font-size: 0.9rem;
+}
 .gros-bouton {
   flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 6px;
   padding: 20px; border: 1px solid var(--bord); border-radius: 20px;
