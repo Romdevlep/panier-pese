@@ -63,6 +63,23 @@ test('conserve le jour des anciens récurrents mensuels', () => {
   assert.equal(exec("dateSuivanteAbonnement({frequence:'mensuelle', jourMois:31}, '2026-02-28')"), '2026-03-31');
 });
 
+test('lit un jour mensuel personnalisé et borne le jour annuel selon le mois', () => {
+  const exec = application();
+  exec(`const champs = {
+    'select-frequence-abonnement': {value:'mensuelle'},
+    'select-jour-mois': {value:'autre'},
+    'champ-autre-jour-mois': {value:'17'},
+    'select-mois-annee': {value:'1'},
+    'champ-jour-annee': {value:'29'}
+  };
+  globalThis.document = {getElementById: (id) => champs[id]};`);
+  assert.equal(exec('regleFormulaireAbonnement().jourMois'), 17);
+  assert.equal(exec("champs['select-frequence-abonnement'].value = 'annuelle'; regleFormulaireAbonnement().jourMois"), 29);
+  assert.equal(exec("mettreAJourJourAnnuel(); champs['champ-jour-annee'].max"), '29');
+  assert.equal(exec("champs['select-mois-annee'].value = '3'; mettreAJourJourAnnuel(); champs['champ-jour-annee'].max"), '30');
+  assert.equal(exec("champs['select-mois-annee'].value = '0'; mettreAJourJourAnnuel(); champs['champ-jour-annee'].max"), '31');
+});
+
 test('ignore les échéances pendant la suspension à la reprise', () => {
   const exec = application();
   exec(`abonnements = [{id:'a', nom:'Pause', type:'depense', montant:100,
