@@ -822,6 +822,22 @@ function rendreListeCourses() {
     ligne.appendChild(valider);
     conteneur.appendChild(ligne);
   }
+
+  const vider = document.createElement('button');
+  vider.type = 'button';
+  vider.className = 'bouton danger bouton-vider-courses';
+  vider.textContent = 'Vider la liste';
+  vider.addEventListener('click', () => {
+    const avertissement = restants > 0
+      ? 'La liste contient encore ' + restants + ' produit(s) à acheter. Vider toute la liste ?'
+      : 'Vider tous les produits achetés de la liste ?';
+    if (!confirm(avertissement)) return;
+    listeCourses = [];
+    sauvegarder();
+    rendreListeCourses();
+    montrerToast('Liste de courses vidée');
+  });
+  conteneur.appendChild(vider);
 }
 
 // Balance du mois (entrées − sorties) affichée sur le bouton Budget de l'accueil.
