@@ -49,10 +49,10 @@ niveau de détail.
   bouton ⇄ pour passer d'un mode à l'autre, onglets Liste et Saisie ticket
   en mode courses, sous-onglets Bilan, Projection et Historique en mode budget ;
   bouton Saisir accessible en mode budget et
-  Réglages via la roue dentée, répartis en écrans Préférences, Récurrents,
-  Catégories, Labels, Catégories de revenus, Sauvegarde, Initialisation et Zone
-  de danger ; choix de la page d'ouverture (accueil par défaut, ou Bilan,
-  Projection, Historique)
+  Réglages via la roue dentée : préférences, récurrents, sauvegarde et zone de
+  danger accessibles directement ; écrans séparés pour les catégories, labels,
+  catégories de revenus et l'initialisation ; choix de la page d'ouverture
+  (accueil par défaut, ou Bilan, Projection, Historique)
 - 🔒 **100 % local** : les données ne quittent jamais l'appareil
 - 📥 Export / import JSON complet (opérations, catégories, liste de courses,
   récurrents et réglages budgétaires) et export CSV signé pour Excel
