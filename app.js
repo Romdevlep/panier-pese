@@ -1526,17 +1526,31 @@ function rendreBilan() {
         parCategorie.set(d.categorieId, (parCategorie.get(d.categorieId) ?? 0) + d.montant);
       }
     }
-    const lignes = [...parCategorie.entries()]
-      .map(([id, cents]) => {
-        const cat = categorieParId(id);
-        return {
-          libelle: cat ? cat.nom : '(catégorie supprimée)',
-          couleur: cat ? couleurCategorie(cat) : '#9e9e9e',
-          cents,
-          complement: formaterEuros(cents) + ' (' + Math.round((cents / total) * 100) + '%)',
-        };
-      })
-      .sort((a, x) => x.cents - a.cents);
+    let totalNonSuivi = 0;
+    const lignes = [];
+    for (const [id, cents] of parCategorie) {
+      const cat = categorieParId(id);
+      if (cat && cat.suiviEvolution === false) {
+        totalNonSuivi += cents;
+        continue;
+      }
+      lignes.push({
+        libelle: cat ? cat.nom : '(catégorie supprimée)',
+        couleur: cat ? couleurCategorie(cat) : '#9e9e9e',
+        cents,
+        complement: formaterEuros(cents) + ' (' + Math.round((cents / total) * 100) + '%)',
+      });
+    }
+    lignes.sort((a, x) => x.cents - a.cents);
+    if (totalNonSuivi > 0) {
+      lignes.push({
+        libelle: 'Catégories non suivies',
+        couleur: '#9e9e9e',
+        cents: totalNonSuivi,
+        complement: formaterEuros(totalNonSuivi) + ' (' +
+          Math.round((totalNonSuivi / total) * 100) + '%)',
+      });
+    }
     conteneur.appendChild(construireCarteBarres('Répartition', lignes));
   }
 
