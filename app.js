@@ -681,16 +681,7 @@ function mettreAJourFormulaireSoldeInitial() {
     : 'Le montant et la date seront verrouillés après enregistrement.';
 }
 
-/* ---------- 5. TOAST (message éphémère en bas d'écran) ---------- */
-
-let minuterieToast = null;
-function montrerToast(message) {
-  const t = $('toast');
-  t.textContent = message;
-  t.classList.add('visible');
-  clearTimeout(minuterieToast);
-  minuterieToast = setTimeout(() => t.classList.remove('visible'), 2200);
-}
+function montrerToast() {}
 
 /* ---------- 6. NAVIGATION PAR ONGLETS ---------- */
 
@@ -3124,7 +3115,7 @@ function validerTicketSimule() {
     // Réédition : on remplace lignes du ticket + dépenses agrégées.
     ticket = tickets.find((x) => x.id === simuTicketEnEdition);
     if (!ticket) {
-      montrerToast('Ticket introuvable');
+      alert('Ticket introuvable.');
       return;
     }
     depenses = depenses.filter((d) => d.ticketId !== simuTicketEnEdition);
