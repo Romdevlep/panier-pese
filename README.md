@@ -57,7 +57,9 @@ niveau de détail.
   dépenses et revenus, et leur type est fixé par le bloc choisi. Les catégories,
   labels, catégories de revenus et l'initialisation ont des écrans séparés ;
   choix de la page d'ouverture (accueil par défaut, ou Bilan, Projection,
-  Historique)
+  Historique). Le ticket est un écran indépendant : son bouton de retour
+  retrouve le parcours d'origine ; abandonner une modification revient à la
+  fiche sans enregistrer
 - 🔒 **100 % local** : les données ne quittent jamais l'appareil
 - 📥 Export / import JSON complet (opérations, catégories, liste de courses,
   récurrents et réglages budgétaires) et export CSV signé pour Excel

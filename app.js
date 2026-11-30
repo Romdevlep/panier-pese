@@ -98,6 +98,8 @@ let tickets = [];              // { id, magasin, date, lignes, source, creeLe }
 let listeCourses = [];         // { id, libelle, quantite, achete }
 let simuTicketEnEdition = null; // id du ticket affiché (null = nouveau)
 let simuMode = 'creation';      // 'creation' | 'consultation' | 'edition'
+let origineTicket = 'saisir';
+let origineSaisieTicket = 'saisir';
 let labels = [];       // { id, nom, couleur, archivee, suiviEvolution }
 let simuLabels = [];   // labels posés sur le ticket EN COURS de création/édition
 let bilanDimension = 'categorie';
@@ -637,7 +639,7 @@ function montrerToast(message) {
 
 // Chaque écran appartient à un mode ; l'accueil et les réglages n'en ont pas.
 const MODE_PAR_ONGLET = {
-  'liste-courses': 'courses', saisir: 'courses', simulation: 'courses',
+  'liste-courses': 'courses', saisir: 'courses',
   bilan: 'budget', projection: 'budget', historique: 'budget',
 };
 const ONGLET_REGLAGES = new Set([
@@ -652,7 +654,7 @@ function afficherOnglet(nom) {
   if (!ONGLET_REGLAGES.has(nom)) ongletAvantReglages = nom;
   const mode = MODE_PAR_ONGLET[nom] || null;
   if (mode === 'budget') dernierOngletBudget = nom;
-  if (mode === 'courses' && nom !== 'simulation') dernierOngletCourses = nom;
+  if (mode === 'courses') dernierOngletCourses = nom;
   document.body.dataset.ecran = nom;
   $('barre-mode').hidden = !mode;
   $('titre-mode').textContent = mode === 'budget' ? '📊 Suivre mon budget' : '🛒 Faire mes courses';
@@ -691,6 +693,7 @@ function afficherMode(mode) {
     const pref = prefAccueil();
     afficherOnglet(dernierOngletBudget || (pref === 'accueil' ? 'bilan' : pref));
   } else {
+    origineSaisieTicket = 'saisir';
     afficherOnglet(dernierOngletCourses);
   }
 }
@@ -2777,8 +2780,7 @@ function rendreSimulation() {
     ? 'Enregistrer les modifications' : 'Valider le ticket';
   $('bouton-simu-modifier').hidden = (simuMode !== 'consultation');
   $('bouton-simu-supprimer').hidden = (simuMode !== 'consultation');
-  $('bouton-simu-abandonner').hidden = (simuMode === 'consultation');
-  $('bouton-simu-abandonner').textContent = 'Abandonner';
+  $('bouton-simu-abandonner').textContent = simuMode === 'consultation' ? 'Retour' : 'Abandonner';
 
      // — Badges d'état dans le titre (visu permanente demandée)
   const badges = etatLabelsTicket(simuLabels, simuLignes);
@@ -3056,6 +3058,7 @@ function validerTicketSimule() {
 function ouvrirFicheTicket(id, mode = 'consultation') {
   const t = tickets.find((x) => x.id === id);
   if (!t) return;
+  if (document.body.dataset.ecran !== 'simulation') origineTicket = document.body.dataset.ecran;
   simuTicketEnEdition = id;
   simuMode = mode;
   simuMagasin = t.magasin;
@@ -3070,6 +3073,28 @@ function ouvrirFicheTicket(id, mode = 'consultation') {
   fermerPicker();
   rendreSimulation();
   afficherOnglet('simulation');
+}
+
+function ouvrirTicketSimule() {
+  origineTicket = origineSaisieTicket;
+  genererTicketSimule();
+  simuTicketEnEdition = null;
+  simuMode = 'creation';
+  simuAideVisible = !localStorage.getItem(CLE_AIDE_TICKET);
+  if (simuAideVisible) localStorage.setItem(CLE_AIDE_TICKET, '1');
+  fermerPicker();
+  rendreSimulation();
+  afficherOnglet('simulation');
+}
+
+function retourTicket() {
+  fermerPicker();
+  if (simuMode === 'edition') {
+    ouvrirFicheTicket(simuTicketEnEdition);
+  } else {
+    simuLignes = [];
+    afficherOnglet(origineTicket);
+  }
 }
 
 /* ====== fin simulation ticket ====== */
@@ -3128,9 +3153,15 @@ function demarrer() {
 
   // — Navigation
   for (const bouton of document.querySelectorAll('nav button')) {
-    bouton.addEventListener('click', () => afficherOnglet(bouton.dataset.onglet));
+    bouton.addEventListener('click', () => {
+      if (bouton.dataset.onglet === 'saisir') origineSaisieTicket = 'saisir';
+      afficherOnglet(bouton.dataset.onglet);
+    });
   }
-  $('bouton-saisir').addEventListener('click', () => afficherOnglet('saisir'));
+  $('bouton-saisir').addEventListener('click', () => {
+    origineSaisieTicket = document.body.dataset.ecran;
+    afficherOnglet('saisir');
+  });
   $('bouton-changer-mode').addEventListener('click', (e) => afficherMode(e.currentTarget.dataset.cible));
   for (const bouton of document.querySelectorAll('[data-mode]')) {
     bouton.addEventListener('click', () => afficherMode(bouton.dataset.mode));
@@ -3509,21 +3540,8 @@ function demarrer() {
   $('bouton-purge-test').addEventListener('click', purgerDonneesTest);
 
   // — Simulation ticket (V2) : création, consultation, édition
-  $('bouton-simu-ticket').addEventListener('click', () => {
-    genererTicketSimule();
-    simuTicketEnEdition = null;
-    simuMode = 'creation';
-    simuAideVisible = !localStorage.getItem(CLE_AIDE_TICKET);
-    if (simuAideVisible) localStorage.setItem(CLE_AIDE_TICKET, '1');
-    fermerPicker();
-    rendreSimulation();
-    afficherOnglet('simulation');
-  });
-  $('bouton-simu-abandonner').addEventListener('click', () => {
-    simuLignes = [];
-    fermerPicker();
-    afficherOnglet('saisir'); // depuis une fiche, l'historique est plus naturel :
-  });                          // remplace par 'historique' si tu préfères
+  $('bouton-simu-ticket').addEventListener('click', ouvrirTicketSimule);
+  $('bouton-simu-abandonner').addEventListener('click', retourTicket);
   $('simu-picker-fermer').addEventListener('click', fermerPicker);
   $('bouton-simu-valider').addEventListener('click', validerTicketSimule);
   $('bouton-simu-modifier').addEventListener('click', () => {
