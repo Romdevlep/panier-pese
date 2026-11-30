@@ -107,6 +107,7 @@ main { padding: 8px 16px 96px; }
 }
 .carte h2 { margin: 0 0 10px; font-size: 1.05rem; }
 .carte h3 { margin: 14px 0 4px; font-size: 0.9rem; color: var(--texte-secondaire); }
+.carte h3.titre-recurrents { color: var(--texte); }
 .retour-reglages { margin: 0 0 14px; }
 
 /* ---------- Formulaires ---------- */
@@ -395,6 +396,7 @@ input:focus, select:focus { outline: 2px solid var(--vert); border-color: var(--
 }
 .abonnement-ligne.archivee { opacity: 0.55; }
 .abonnement-ligne .quoi { flex: 1; min-width: 0; }
+.abonnement-ligne .quoi strong { color: var(--texte-secondaire); }
 .abonnement-ligne .quoi small { display: block; color: var(--texte-secondaire); }
 .abonnement-ligne .boutons { display: flex; }
 .abonnement-ligne .boutons button {

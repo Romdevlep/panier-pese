@@ -221,7 +221,7 @@
         <h2>Dépenses</h2>
         <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-categories">Catégories</button>
         <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-labels">Labels</button>
-        <h3>Récurrents</h3>
+        <h3 class="titre-recurrents">Récurrents</h3>
         <p class="info">Les prochaines échéances sont prévisionnelles. Confirme-les lorsqu’elles arrivent pour les enregistrer dans l’historique.</p>
         <div id="liste-abonnements-depense"></div>
         <button type="button" class="bouton secondaire" data-ajout-abonnement="depense">Ajouter une dépense récurrente</button>
@@ -258,8 +258,8 @@
       </div>
       <div class="carte">
         <h2>Revenus</h2>
-        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-categories-revenus">Catégories de revenus</button>
-        <h3>Récurrents</h3>
+        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-categories-revenus" aria-label="Catégories de revenus">Catégories</button>
+        <h3 class="titre-recurrents">Récurrents</h3>
         <p class="info">Les prochaines échéances sont prévisionnelles. Confirme-les lorsqu’elles arrivent pour les enregistrer dans l’historique.</p>
         <div id="liste-abonnements-revenu"></div>
         <button type="button" class="bouton secondaire" data-ajout-abonnement="revenu">Ajouter un revenu récurrent</button>
@@ -292,7 +292,8 @@
         <input type="file" id="champ-import" accept=".json,application/json" hidden>
       </div>
       <div class="carte">
-        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-initialisation">Initialisation</button>
+        <h2>Initialisation</h2>
+        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-initialisation">Solde de départ</button>
       </div>
       <div class="carte">
         <h2>Zone de danger</h2>
