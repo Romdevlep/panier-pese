@@ -108,6 +108,7 @@ let fermerPaletteCouleurActive = null;
 let ongletAvantReglages = null;
 let editionCategorieLabel = null;
 let editionAbonnement = null;
+let typeAbonnementEnCours = 'depense';
 
 /* ---------- 3. OUTILS GÉNÉRAUX ---------- */
 
@@ -1878,7 +1879,7 @@ function rendreReglages() {
   const conteneur = $('liste-categories');
   conteneur.innerHTML = '';
   for (const c of categories) conteneur.appendChild(construireLigneCategorie(c));
-  remplirCategoriesAbonnement($('select-type-abonnement').value || 'depense');
+  remplirCategoriesAbonnement(typeAbonnementEnCours);
   rendreCategoriesRevenus();
   rendreAbonnements();
   rendreListeLabels();
@@ -1955,17 +1956,24 @@ function rendreCategoriesRevenus() {
 
 function remplirCategoriesAbonnement(type) {
   const select = $('select-categorie-abonnement');
+  const selection = select.value;
   select.innerHTML = '';
   select.appendChild(new Option('— choisir une catégorie —', ''));
   for (const categorie of categoriesActives(type)) {
     select.appendChild(new Option(categorie.nom, categorie.id));
   }
+  const abonnement = abonnements.find((a) => a.id === editionAbonnement && a.type === type);
+  const categorieArchivee = abonnement && categorieOperation(type, abonnement.categorieId);
+  if (categorieArchivee && categorieArchivee.archivee) {
+    select.appendChild(new Option(categorieArchivee.nom + ' (archivée)', categorieArchivee.id));
+  }
+  select.value = selection;
 }
 
 function rendreAbonnements() {
-  const conteneur = $('liste-abonnements');
-  conteneur.innerHTML = '';
+  for (const type of ['depense', 'revenu']) $('liste-abonnements-' + type).innerHTML = '';
   for (const abonnement of abonnements) {
+    const conteneur = $('liste-abonnements-' + abonnement.type);
     const ligne = document.createElement('div');
     ligne.className = 'abonnement-ligne' + (abonnement.archivee ? ' archivee' : '');
     const detail = document.createElement('div');
@@ -2004,6 +2012,7 @@ function rendreAbonnements() {
     supprimer.addEventListener('click', () => {
       if (!confirm('Supprimer le récurrent « ' + abonnement.nom + ' » ?')) return;
       abonnements = abonnements.filter((a) => a.id !== abonnement.id);
+      if (editionAbonnement === abonnement.id) annulerEditionAbonnement();
       sauvegarder();
       rafraichirTout();
     });
@@ -2011,40 +2020,45 @@ function rendreAbonnements() {
     ligne.append(detail, boutons);
     conteneur.appendChild(ligne);
   }
-  if (!abonnements.length) {
-    const vide = document.createElement('p');
-    vide.className = 'vide';
-    vide.textContent = 'Aucun récurrent enregistré.';
-    conteneur.appendChild(vide);
+  for (const type of ['depense', 'revenu']) {
+    if (!abonnements.some((abonnement) => abonnement.type === type)) {
+      const vide = document.createElement('p');
+      vide.className = 'vide';
+      vide.textContent = 'Aucun récurrent enregistré.';
+      $('liste-abonnements-' + type).appendChild(vide);
+    }
   }
 }
 
-function ouvrirEditionAbonnement(abonnement) {
-  editionAbonnement = abonnement.id;
-  $('details-abonnement').open = true;
-  $('resume-form-abonnement').textContent = 'Modifier un récurrent';
-  $('champ-nom-abonnement').value = abonnement.nom;
-  $('select-type-abonnement').value = abonnement.type;
-  remplirCategoriesAbonnement(abonnement.type);
-  $('select-categorie-abonnement').value = abonnement.categorieId;
-  $('champ-montant-abonnement').value = (abonnement.montant / 100).toFixed(2);
-  $('select-frequence-abonnement').value = abonnement.frequence;
-  $('champ-date-abonnement').value = datePourAffichage(abonnement.prochaineDate);
-  $('bouton-valider-abonnement').textContent = 'Enregistrer les modifications';
-  $('bouton-annuler-edition-abonnement').hidden = false;
+function ouvrirFormulaireAbonnement(type, abonnement = null) {
+  annulerEditionAbonnement();
+  typeAbonnementEnCours = type;
+  editionAbonnement = abonnement ? abonnement.id : null;
+  $('emplacement-abonnement-' + type).appendChild($('form-abonnement'));
+  $('form-abonnement').hidden = false;
+  $('titre-form-abonnement').textContent = abonnement ? 'Modifier un récurrent' : 'Ajouter un récurrent';
+  remplirCategoriesAbonnement(type);
+  if (abonnement) {
+    $('champ-nom-abonnement').value = abonnement.nom;
+    $('select-categorie-abonnement').value = abonnement.categorieId;
+    $('champ-montant-abonnement').value = (abonnement.montant / 100).toFixed(2);
+    $('select-frequence-abonnement').value = abonnement.frequence;
+    $('champ-date-abonnement').value = datePourAffichage(abonnement.prochaineDate);
+  }
+  $('bouton-valider-abonnement').textContent = abonnement ? 'Enregistrer les modifications' : 'Créer le récurrent';
   $('champ-nom-abonnement').focus();
+}
+
+function ouvrirEditionAbonnement(abonnement) {
+  ouvrirFormulaireAbonnement(abonnement.type, abonnement);
 }
 
 function annulerEditionAbonnement() {
   editionAbonnement = null;
   $('form-abonnement').reset();
-  $('select-type-abonnement').value = 'depense';
-  $('select-frequence-abonnement').value = 'mensuelle';
   $('champ-date-abonnement').value = datePourAffichage(dateDefautAbonnement());
-  remplirCategoriesAbonnement('depense');
-  $('resume-form-abonnement').textContent = 'Ajouter un récurrent';
-  $('bouton-valider-abonnement').textContent = 'Créer le récurrent';
-  $('bouton-annuler-edition-abonnement').hidden = true;
+  $('form-abonnement').hidden = true;
+  fermerCalendriersDate();
 }
 
 /* ---------- 11. SAUVEGARDE / RESTAURATION (export · import) ---------- */
@@ -2993,7 +3007,6 @@ function rafraichirTout() {
   $('select-horizon-projection').value = String(horizonProjection);
   mettreAJourFormulaireType($('select-type-operation').value || 'depense',
     $('select-type-operation').value === 'revenu' ? $('champ-categorie').value : categorieChoisie);
-  remplirCategoriesAbonnement($('select-type-abonnement').value || 'depense');
   rendreChips();
   rendreListeCourses();
   afficherTotalMois();
@@ -3247,14 +3260,14 @@ function demarrer() {
     montrerToast('Catégorie de revenu ajoutée ✔');
   });
 
-  $('select-type-abonnement').addEventListener('change', function () {
-    remplirCategoriesAbonnement(this.value);
-  });
+  for (const bouton of document.querySelectorAll('[data-ajout-abonnement]')) {
+    bouton.addEventListener('click', () => ouvrirFormulaireAbonnement(bouton.dataset.ajoutAbonnement));
+  }
   $('form-abonnement').addEventListener('submit', (e) => {
     e.preventDefault();
     const nom = $('champ-nom-abonnement').value.trim();
     const montant = parseMontant($('champ-montant-abonnement').value);
-    const type = $('select-type-abonnement').value;
+    const type = typeAbonnementEnCours;
     const categorieId = $('select-categorie-abonnement').value;
     const prochaineDate = dateDepuisAffichage($('champ-date-abonnement').value);
     if (!nom || montant === null || !categorieId) {
@@ -3265,19 +3278,32 @@ function demarrer() {
       alert('Saisis une date valide au format JJ/MM/AAAA.');
       return;
     }
-    if (prochaineDate < dateLocale() || prochaineDate > dateMaxProjection()) {
+    const recurrent = editionAbonnement
+      ? abonnements.find((abonnement) => abonnement.id === editionAbonnement && abonnement.type === type)
+      : null;
+    if (editionAbonnement && !recurrent) {
+      alert('Ce récurrent n’existe plus. Annule la modification et réessaie.');
+      return;
+    }
+    if ((prochaineDate < dateLocale() || prochaineDate > dateMaxProjection()) &&
+        (!recurrent || prochaineDate !== recurrent.prochaineDate)) {
       alert('La prochaine échéance doit être comprise entre aujourd’hui et la fin de la projection.');
       return;
     }
+    const categorie = categorieOperation(type, categorieId);
+    if (!categorie || (categorie.archivee && (!recurrent || recurrent.categorieId !== categorieId))) {
+      alert('Choisis une catégorie disponible.');
+      return;
+    }
     const [, mois, jour] = prochaineDate.split('-').map(Number);
-    const recurrent = editionAbonnement
-      ? abonnements.find((abonnement) => abonnement.id === editionAbonnement)
-      : null;
     if (recurrent) {
+      const dateModifiee = prochaineDate !== recurrent.prochaineDate;
+      const frequence = $('select-frequence-abonnement').value;
       Object.assign(recurrent, {
         nom, montant, type, categorieId,
-        frequence: $('select-frequence-abonnement').value,
-        prochaineDate, jourMois: jour, moisAnnee: mois - 1,
+        frequence, prochaineDate,
+        jourMois: dateModifiee ? jour : recurrent.jourMois,
+        moisAnnee: dateModifiee ? mois - 1 : recurrent.moisAnnee,
       });
     } else {
       abonnements.push({
@@ -3289,7 +3315,6 @@ function demarrer() {
     }
     sauvegarder();
     annulerEditionAbonnement();
-    $('details-abonnement').open = false;
     rafraichirTout();
     montrerToast(recurrent ? 'Récurrent modifié ✔' : 'Récurrent ajouté ✔');
   });
