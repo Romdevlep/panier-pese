@@ -1429,6 +1429,7 @@ function rendreBilan() {
   // Affiche le sous-formulaire du mode actif seulement.
   $('choix-un-mois').hidden = bilanMode !== 'un-mois';
   $('choix-plage').hidden   = bilanMode !== 'plage';
+  $('alerte-initialisation').hidden = soldeInitialVerrouille;
 
   const b = bornesBilan();
   $('libelle-periode').textContent = libellePeriode(b);
@@ -3286,6 +3287,9 @@ function demarrer() {
     afficherOnglet('saisir');
   });
   $('bouton-changer-mode').addEventListener('click', (e) => afficherMode(e.currentTarget.dataset.cible));
+  $('bouton-initialisation-bilan').addEventListener('click', () => {
+    afficherOnglet('reglages-initialisation');
+  });
   for (const bouton of document.querySelectorAll('.accueil [data-mode]')) {
     bouton.addEventListener('click', () => afficherMode(bouton.dataset.mode));
   }
