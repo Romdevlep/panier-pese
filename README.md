@@ -97,3 +97,8 @@ niveau de détail.
   échéances apparaissent dans **Projection** et deviennent automatiquement des
   opérations dans l’historique le jour venu. La saisie d’opérations futures
   n’est pas limitée par l’horizon de projection.
+
+Après toute modification de `app.js`, mettre à jour le paramètre `v` de son
+URL dans `index.html` avec les 12 premiers caractères de `sha256sum app.js`.
+Cela évite de charger un ancien script depuis le cache. Vérifier avec
+`node --test tests/ressources.test.js`.
