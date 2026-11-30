@@ -908,9 +908,34 @@ function terminerEdition(avecFocus) {
   if (avecFocus) $('champ-montant').focus();
 }
 
+// Abandonner une modification ramène à la fiche de l'opération, sans rien enregistrer.
 function annulerModificationOperation() {
+  const id = editionEnCours;
+  const type = editionType;
   terminerEdition(false);
-  afficherOnglet('historique');
+  if (id) ouvrirFicheOperation(id, type);
+  else afficherOnglet('historique');
+}
+
+let ficheOperation = null;
+
+function ouvrirFicheOperation(id, type) {
+  const operation = (type === 'revenu' ? revenus : depenses).find((x) => x.id === id);
+  if (!operation) return;
+  ficheOperation = { id, type };
+  const cat = categorieOperation(type, operation.categorieId);
+  $('operation-titre').textContent = (type === 'revenu' ? 'Rentrée : ' : 'Dépense : ') +
+    (cat ? cat.nom : '(catégorie supprimée)');
+  $('operation-montant').textContent = (type === 'revenu' ? '+' : '−') + formaterEuros(operation.montant);
+  $('operation-date').textContent = new Date(operation.date + 'T12:00:00').toLocaleDateString(
+    'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
+    (operation.date > dateLocale() ? ' · À venir' : '');
+  $('operation-note').textContent = operation.note || '';
+  $('operation-note').hidden = !operation.note;
+  const noms = (operation.labels || []).map((l) => labelParId(l)).filter(Boolean).map((l) => l.nom);
+  $('operation-labels').textContent = noms.length ? 'Labels : ' + noms.join(', ') : '';
+  $('operation-labels').hidden = noms.length === 0;
+  afficherOnglet('operation');
 }
 
 function modifierOperation(id, type) {
@@ -986,23 +1011,10 @@ function construireLigneOperation(d, type) {
   montant.className = 'montant';
   montant.textContent = (type === 'revenu' ? '+' : '−') + formaterEuros(d.montant);
 
-  const actions = document.createElement('div');
-  actions.className = 'actions';
-  const boutonModif = document.createElement('button');
-  boutonModif.textContent = '✏️';
-  boutonModif.title = 'Modifier';
-  boutonModif.addEventListener('click', () => modifierOperation(d.id, type));
-  const boutonSuppr = document.createElement('button');
-  boutonSuppr.textContent = '🗑️';
-  boutonSuppr.title = 'Supprimer';
-  boutonSuppr.addEventListener('click', () => supprimerOperation(d.id, type));
-  actions.appendChild(boutonModif);
-  actions.appendChild(boutonSuppr);
-
   ligne.appendChild(point);
   ligne.appendChild(quoi);
   ligne.appendChild(montant);
-  ligne.appendChild(actions);
+  ligne.addEventListener('click', () => ouvrirFicheOperation(d.id, type));
   return ligne;
 }
 
@@ -3261,6 +3273,15 @@ function demarrer() {
     mettreAJourFormulaireType(this.value);
   });
   $('bouton-annuler').addEventListener('click', annulerModificationOperation);
+  $('bouton-operation-retour').addEventListener('click', () => afficherOnglet('historique'));
+  $('bouton-operation-modifier').addEventListener('click', () => {
+    modifierOperation(ficheOperation.id, ficheOperation.type);
+  });
+  $('bouton-operation-supprimer').addEventListener('click', () => {
+    const { id, type } = ficheOperation;
+    supprimerOperation(id, type);
+    if (!(type === 'revenu' ? revenus : depenses).some((x) => x.id === id)) afficherOnglet('historique');
+  });
   $('bouton-abandonner-saisie').addEventListener('click', () => afficherOnglet(origineSaisieTicket));
 
   // — Historique : la recherche refiltre à chaque frappe.

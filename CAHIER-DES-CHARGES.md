@@ -88,7 +88,9 @@ automatiquement (répétition générale faite en phase C sur les tickets simul�
 ### 3.6 Historique
 Fusion chronologique des dépenses, revenus et tickets, un titre par mois,
 recherche insensible aux accents (catégorie, note, magasin), opérations
-futures signalées comme « À venir », modification/suppression individuelles.
+futures signalées comme « À venir ». Toucher une dépense ou une rentrée ouvre sa fiche (Modifier,
+Supprimer, Retour), comme pour un ticket ; abandonner une modification
+ramène à la fiche.
 
 ### 3.7 Bilan par période
 Quatre modes : mois courant (défaut au_contact de l'écran), un mois précis,

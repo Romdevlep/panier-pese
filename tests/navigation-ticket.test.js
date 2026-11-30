@@ -51,11 +51,12 @@ test('abandonne les modifications vers la fiche originale puis revient à l’hi
   assert.equal(exec('document.body.dataset.ecran'), 'historique');
 });
 
-test('abandonne une modification de dépense ou revenu et revient à l’historique', () => {
+test('abandonne une modification de dépense ou revenu et revient à sa fiche', () => {
   const exec = application();
   exec(`const champs = {};
     document.getElementById = (id) => champs[id] ||= {};
-    mettreAJourFormulaireType = () => {};`);
+    mettreAJourFormulaireType = () => {};
+    ouvrirFicheOperation = (id, type) => { document.body.dataset.ecran = 'operation:' + type + ':' + id; };`);
   for (const type of ['depense', 'revenu']) {
     exec(`document.body.dataset.ecran = 'historique';
       ${type === 'depense' ? 'depenses' : 'revenus'} = [{
@@ -67,7 +68,7 @@ test('abandonne une modification de dépense ou revenu et revient à l’histori
       champs['champ-note'].value = 'Modification';
       labelsOperation.push('b');
       annulerModificationOperation();`);
-    assert.equal(exec('document.body.dataset.ecran'), 'historique');
+    assert.equal(exec('document.body.dataset.ecran'), `operation:${type}:operation`);
     assert.equal(exec('editionEnCours'), null);
     assert.equal(exec("champs['bouton-annuler'].hidden"), true);
     assert.equal(exec("champs['champ-montant'].value"), '');
