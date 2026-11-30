@@ -22,7 +22,7 @@ les jugements a posteriori (dépenses « évitables »).
 ### 3.1 Saisie des opérations
 Une opération est une dépense ou une rentrée d’argent : montant positif,
 catégorie du type correspondant, date (aujourd'hui par défaut), note
-optionnelle. Une date future est autorisée jusqu'à la fin de l'horizon réglé.
+optionnelle. Une date future peut être saisie au-delà de l'horizon de projection.
 Les opérations futures restent prévisionnelles et ne sont pas incluses dans
 les totaux réalisés. La saisie de dépense conserve les chips des 5 catégories
 les plus utilisées (fenêtre de 2 mois, tri par fréquence).
@@ -37,23 +37,23 @@ opération possède une seule catégorie.
 
 ### 3.3 Abonnements et projection
 Un abonnement définit un nom, un montant, un type (dépense ou revenu), une
-catégorie, une fréquence (hebdomadaire, mensuelle ou annuelle) et sa prochaine
-échéance. Ses occurrences dans l'horizon sont des prévisions, pas des
-opérations réalisées. À l'échéance, l'utilisateur confirme l'opération ; elle
-est alors ajoutée à l'historique et l'échéance suivante est générée. Un
-abonnement peut être suspendu, repris ou supprimé.
+catégorie et une fréquence (hebdomadaire, mensuelle ou annuelle). Le jour est
+choisi dans la semaine, entre le 1 et le 28 ou en fin de mois, ou avec un mois
+pour une fréquence annuelle. Le 29 février est reporté au 28 les années non
+bissextiles. Ses occurrences futures sont des prévisions. Le jour de l'échéance,
+elle est ajoutée automatiquement à l'historique ; les échéances passées sont
+rattrapées à l'ouverture de l'application. Un abonnement peut être suspendu,
+repris ou supprimé ; les échéances pendant la suspension ne sont pas rattrapées.
 
 L'horizon de projection se sélectionne sur la page Projection, de +1 à +12
-mois. Il limite les dates autorisées pour les opérations futures manuelles,
-la création des échéances d'abonnement et la projection du solde. Le solde de
+mois. Il limite uniquement la projection du solde. Le solde de
 départ est saisi avec sa date de référence, en fin de journée. Les opérations
 enregistrées après cette date actualisent le solde courant ; le graphique part
 de ce solde calculé et ajoute les revenus prévus, puis retranche les dépenses
 prévues. Après enregistrement, le solde de départ et sa date sont verrouillés ;
 une modification ultérieure exige un déverrouillage explicite et une nouvelle
 sauvegarde les verrouille à nouveau. Les prévisions restent séparées du bilan
-des opérations réalisées. Une échéance déjà arrivée mais non confirmée est
-présentée comme à confirmer et n'est pas comptée dans le solde projeté.
+des opérations réalisées.
 
 ### 3.4 Tickets (saisies atomiques)
 Un ticket = une saisie complète : magasin, date, et la liste des lignes
@@ -146,7 +146,7 @@ avec double confirmation.
 
 Principe structurant : **le ticket est la saisie atomique ; les dépenses
 agrégées en sont la projection comptable. Les échéances d'abonnement sont des
-prévisions et ne deviennent des opérations qu'après confirmation.**
+prévisions et deviennent automatiquement des opérations à leur date.**
 
 | Entité | Champs |
 |---|---|
@@ -156,7 +156,7 @@ prévisions et ne deviennent des opérations qu'après confirmation.**
 | Ticket | id, magasin, date, lignes[] {id, libellé, montants (centimes), categorieId?, labels[]}, labels[], source, creeLe |
 | Article de liste de courses | id, libellé, quantité (texte libre), acheté |
 | Label | id, nom, couleur, archivé, suiviEvolution |
-| Abonnement | id, nom, type, montant (centimes), categorieId, fréquence, prochaineDate, jourMois, moisAnnee, archivé |
+| Abonnement | id, nom, type, montant (centimes), categorieId, fréquence, prochaineDate, jourMois ou jourFinMois, moisAnnee, archivé |
 | Préférences budgétaires | solde actuel de départ (centimes), horizon (0–12 mois) |
 
 Invariants :
@@ -171,7 +171,7 @@ Invariants :
   « (catégorie supprimée) », sans crash ;
 - `source` distingue l'origine (`manuelle`, `abonnement` ou `test`),
   `ticketId` distingue l'entrée dans un ticket et `abonnementId` rattache une
-  échéance confirmée à son abonnement.
+  échéance enregistrée à son abonnement.
 
 Clés isolées : préférence de mois, page d'accueil, aide ticket déjà affichée,
 revenus, catégories de revenus, abonnements, solde de départ et sa date,
@@ -236,7 +236,7 @@ verrouillage du solde, horizon de projection, liste de courses et date du dernie
 - 2026-11 : budget global avec catégories de revenus distinctes, solde de
   départ configurable et projection sélectionnable de +1 à +12 mois.
 - 2026-11 : abonnements hebdomadaires, mensuels ou annuels ; leurs échéances
-  sont prévisionnelles et demandent confirmation avant d'être comptabilisées.
+  sont prévisionnelles puis comptabilisées automatiquement à leur date.
 - 2026-11 : smartphone = source principale des données (la caméra y est) ;
   le PC = console de consultation.
 
