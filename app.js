@@ -675,6 +675,8 @@ function afficherOnglet(nom) {
     bouton.classList.toggle('actif', bouton.dataset.onglet === nom);
   }
   $('bouton-saisir').hidden = !['bilan', 'projection', 'historique'].includes(nom);
+  $('bouton-abandonner-saisie').hidden =
+    !(nom === 'saisir' && origineSaisieTicket !== 'saisir' && $('bouton-annuler').hidden);
   for (const section of document.querySelectorAll('main > section')) {
     section.hidden = section.id !== 'onglet-' + nom;
   }
@@ -3258,6 +3260,7 @@ function demarrer() {
     mettreAJourFormulaireType(this.value);
   });
   $('bouton-annuler').addEventListener('click', annulerModificationOperation);
+  $('bouton-abandonner-saisie').addEventListener('click', () => afficherOnglet(origineSaisieTicket));
 
   // — Historique : la recherche refiltre à chaque frappe.
   $('champ-recherche').addEventListener('input', rendreHistorique);
