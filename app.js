@@ -848,21 +848,21 @@ function rendreListeCourses() {
   conteneur.appendChild(vider);
 }
 
-// Balance du mois (entrées − sorties) affichée sur le bouton Budget de l'accueil.
+// Balance du mois (revenus − dépenses) affichée sur le bouton Budget de l'accueil.
 function rendreAccueil() {
   const bornes = bornesMoisCourant();
   const revenusMois = revenuSurPeriode(bornes);
   const depensesMois = totalSurPeriode(bornes);
   const balance = revenusMois - depensesMois;
   $('accueil-budget-mois').textContent = prefMois() === 'glissant'
-    ? 'Balance du ' + libellePeriode(bornes)
+    ? 'Balance ' + libellePeriode(bornes)
     : 'Balance de ' + libelleMois(dateLocale().slice(0, 7));
   const solde = $('accueil-budget-solde');
   solde.textContent = formaterSolde(balance);
   solde.classList.toggle('positif', balance > 0);
   solde.classList.toggle('negatif', balance < 0);
-  $('accueil-budget-calcul').textContent =
-    formaterEuros(revenusMois) + ' entrées − ' + formaterEuros(depensesMois) + ' sorties';
+  $('accueil-budget-revenus').textContent = 'Revenus : ' + formaterEuros(revenusMois);
+  $('accueil-budget-depenses').textContent = 'Dépenses : ' + formaterEuros(depensesMois);
 
   const aAcheter = listeCourses.filter((produit) => !produit.achete);
   const achetes = listeCourses.length - aAcheter.length;

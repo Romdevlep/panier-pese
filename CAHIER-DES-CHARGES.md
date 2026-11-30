@@ -130,8 +130,8 @@ datés.
 
 ### 3.9 Navigation et réglages
 L'application s'ouvre par défaut sur un écran d'accueil à deux gros boutons de
-même taille : « Suivre mon budget » (affichant la balance du mois, entrées −
-sorties) et « Faire mes courses ». Le mode courses propose les onglets Liste
+même taille : « Suivre mon budget » (affichant la balance du mois, revenus −
+dépenses) et « Faire mes courses ». Le mode courses propose les onglets Liste
 (ajout d'articles avec quantité libre, suggestions issues des tickets précédents
 et confirmation avant validation d'un achat) et Saisie ticket. Un bouton ⇄ permet de
 passer d'un mode à l'autre. Le mode budget propose les sous-onglets Bilan,

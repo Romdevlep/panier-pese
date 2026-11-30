@@ -1,6 +1,6 @@
 # Panier Pesé
 
-Application web locale pour suivre son budget global — dépenses, rentrées
+Application web locale pour suivre son budget global — dépenses, revenus
 d’argent et échéances récurrentes — tout en catégorisant les achats ligne par
 ligne depuis les tickets de caisse.
 
