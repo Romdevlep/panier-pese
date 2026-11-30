@@ -1280,7 +1280,9 @@ function construireCarteEvolution(lignes) {
   selectPerimetre.id = 'select-evolution-perimetre';
   selectPerimetre.setAttribute('aria-label', 'Périmètre de l’évolution');
   const parLabel = bilanDimension === 'label';
-  if (!parLabel) selectPerimetre.appendChild(new Option('Toutes les dépenses', 'tout'));
+  if (!parLabel) {
+    selectPerimetre.appendChild(new Option('Catégories non suivies', 'non-suivies'));
+  }
 
   const categoriesSuivies = categories.filter((c) => c.suiviEvolution !== false);
   const labelsSuivis = labels.filter((l) => l.suiviEvolution !== false);
@@ -1325,9 +1327,11 @@ function construireCarteEvolution(lignes) {
     ? categorieParId(idPerimetre) : null;
   const labelPerimetre = typePerimetre === 'label'
     ? labelParId(idPerimetre) : null;
-  const couleurPerimetre = categoriePerimetre
-    ? couleurCategorie(categoriePerimetre)
-    : labelPerimetre ? labelPerimetre.couleur || '#9e9e9e' : '#2e7d32';
+  const couleurPerimetre = bilanPerimetre === 'non-suivies'
+    ? '#9e9e9e'
+    : categoriePerimetre
+      ? couleurCategorie(categoriePerimetre)
+      : labelPerimetre ? labelPerimetre.couleur || '#9e9e9e' : '#2e7d32';
   const path = document.createElementNS(svg.namespaceURI, 'polyline');
   path.setAttribute('points', points.map((p) => p.x + ',' + p.y).join(' '));
   path.setAttribute('fill', 'none');
@@ -1388,7 +1392,7 @@ let bilanMode    = 'mois-courant';             // 'mois-courant' | 'un-mois' | '
 let bilanMois    = dateLocale().slice(0, 7);   // sélecteur « un mois »
 let bilanMoisDeb = dateLocale().slice(0, 7);   // sélecteur « plage » début
 let bilanMoisFin = dateLocale().slice(0, 7);   // sélecteur « plage » fin
-let bilanPerimetre = 'tout';
+let bilanPerimetre = 'non-suivies';
 let bilanEvolutionDuree = '6';
 
 // Bornes effectivement utilisées selon le mode.
@@ -1405,6 +1409,15 @@ function totalMoisEvolution(mois) {
   if (bilanPerimetre === 'tout') {
     return depenses
       .filter((d) => d.date.slice(0, 7) === mois && d.date <= dateLocale())
+      .reduce((somme, d) => somme + d.montant, 0);
+  }
+  if (bilanPerimetre === 'non-suivies') {
+    return depenses
+      .filter((d) => {
+        const categorie = categorieParId(d.categorieId);
+        return d.date.slice(0, 7) === mois && d.date <= dateLocale() &&
+          categorie && categorie.suiviEvolution === false;
+      })
       .reduce((somme, d) => somme + d.montant, 0);
   }
 
@@ -1595,11 +1608,12 @@ function rendreBilan() {
   if (bilanDimension === 'label' && !bilanPerimetre.startsWith('label:')) {
     const premier = labels.find((l) => l.suiviEvolution !== false);
     bilanPerimetre = premier ? 'label:' + premier.id : 'tout';
-  } else if (bilanDimension === 'categorie' && bilanPerimetre.startsWith('label:')) {
-    bilanPerimetre = 'tout';
+  } else if (bilanDimension === 'categorie' &&
+      (bilanPerimetre === 'tout' || bilanPerimetre.startsWith('label:'))) {
+    bilanPerimetre = 'non-suivies';
   }
   const [typePerimetre, idPerimetre] = bilanPerimetre.split(':');
-  if (bilanPerimetre !== 'tout') {
+  if (!['non-suivies', 'tout'].includes(bilanPerimetre)) {
     const element = typePerimetre === 'categorie' ? categorieParId(idPerimetre)
       : typePerimetre === 'label' ? labelParId(idPerimetre) : null;
     if (!element || element.suiviEvolution === false) {
