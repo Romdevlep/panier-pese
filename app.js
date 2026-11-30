@@ -3276,7 +3276,7 @@ function demarrer() {
     afficherOnglet('saisir');
   });
   $('bouton-changer-mode').addEventListener('click', (e) => afficherMode(e.currentTarget.dataset.cible));
-  for (const bouton of document.querySelectorAll('[data-mode]')) {
+  for (const bouton of document.querySelectorAll('.accueil [data-mode]')) {
     bouton.addEventListener('click', () => afficherMode(bouton.dataset.mode));
   }
   $('bouton-reglages').addEventListener('click', () => {
