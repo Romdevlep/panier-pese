@@ -26,9 +26,8 @@ const CLE_SOLDE_INITIAL  = 'pp_solde_initial';
 const CLE_DATE_SOLDE_INITIAL = 'pp_date_solde_initial';
 const CLE_SOLDE_INITIAL_VERROUILLE = 'pp_solde_initial_verrouille';
 const CLE_HORIZON_PROJECTION = 'pp_horizon_projection';
-const CLE_REVENU_MOYEN = 'pp_revenu_moyen_test';
+const CLE_ANCIEN_REVENU_MOYEN = 'pp_revenu_moyen_test';
 const HORIZON_PAR_DEFAUT = 3;
-const REVENU_MOYEN_DEFAUT = 200000;
 
 const COULEURS_CHOIX = [
   { nom: 'Vert', valeur: '#2e7d32' },
@@ -2442,20 +2441,15 @@ const PROFILS_TEST = [
 
 const MOIS_HISTORIQUE_TEST = 6;
 const TICKETS_PAR_MOIS_TEST = 3;
+const SALAIRE_TEST_CENTIMES = 200000;
 
 function installerJeuDeTest() {
-  const revenuMensuelMoyen = parseMontant($('champ-revenu-moyen').value);
-  if (revenuMensuelMoyen === null) {
-    alert('Saisis un revenu mensuel moyen valide.');
-    return;
-  }
   if (!confirm('Installer le jeu de test ?\n\nEfface toutes les données actuelles, puis crée deux dépenses unitaires, ' +
       (MOIS_HISTORIQUE_TEST * TICKETS_PAR_MOIS_TEST) + ' tickets (' + TICKETS_PAR_MOIS_TEST +
-      ' par mois sur ' + MOIS_HISTORIQUE_TEST + ' mois), six revenus mensuels et des récurrents fictifs.\nSalaire net moyen : ' +
-      formaterEuros(revenuMensuelMoyen) + '.')) return;
-  localStorage.setItem(CLE_REVENU_MOYEN, String(revenuMensuelMoyen));
+      ' par mois sur ' + MOIS_HISTORIQUE_TEST + ' mois), six revenus mensuels et des récurrents fictifs.\nSalaire de test : ' +
+      formaterEuros(SALAIRE_TEST_CENTIMES) + '.')) return;
 
-  // 1. Efface les données budgétaires, en conservant le paramètre du générateur.
+  // 1. Efface les données budgétaires.
   localStorage.removeItem(CLE_DEPENSES);
   localStorage.removeItem(CLE_CATEGORIES);
   localStorage.removeItem(CLE_REVENUS);
@@ -2520,12 +2514,12 @@ function installerJeuDeTest() {
   depenses.push(creer(hier, 12, 3));
   depenses.push(creer(hier, 12, 7));
 
-  // 3. Un revenu par mois, au montant moyen choisi dans les réglages de test.
+  // 3. Un revenu par mois.
   const categorieSalaire = idCategorieParNom('revenu', 'Salaire');
   for (let i = 0; i < MOIS_HISTORIQUE_TEST; i++) {
     const paiement = new Date(AUJOURDHUI.getFullYear(), AUJOURDHUI.getMonth() - i, 1);
     revenus.push({
-      id: nouvelId(), date: dateLocale(paiement), montant: revenuMensuelMoyen,
+      id: nouvelId(), date: dateLocale(paiement), montant: SALAIRE_TEST_CENTIMES,
       categorieId: categorieSalaire, note: 'Salaire mensuel', source: 'test',
       creeLe: new Date(paiement.getFullYear(), paiement.getMonth(), 1, 9).toISOString(),
     });
@@ -2544,7 +2538,7 @@ function installerJeuDeTest() {
     });
   };
   const categorieDivers = idCategorieParNom('depense', 'Divers');
-  creerAbonnementTest('Salaire', 'revenu', revenuMensuelMoyen, categorieSalaire,
+  creerAbonnementTest('Salaire', 'revenu', SALAIRE_TEST_CENTIMES, categorieSalaire,
     'mensuelle', dateAbonnement(1));
   creerAbonnementTest('Internet', 'depense', 3999, categorieDivers,
     'mensuelle', dateAbonnement(5));
@@ -3357,12 +3351,11 @@ function demarrer() {
     localStorage.removeItem(CLE_DATE_SOLDE_INITIAL);
     localStorage.removeItem(CLE_SOLDE_INITIAL_VERROUILLE);
     localStorage.removeItem(CLE_HORIZON_PROJECTION);
-    localStorage.removeItem(CLE_REVENU_MOYEN);
+    localStorage.removeItem(CLE_ANCIEN_REVENU_MOYEN);
     localStorage.removeItem(CLE_TICKETS);
     localStorage.removeItem(CLE_LISTE_COURSES);
     localStorage.removeItem(CLE_LABELS);
     localStorage.removeItem(CLE_DERNIER_EXPORT);
-    $('champ-revenu-moyen').value = (REVENU_MOYEN_DEFAUT / 100).toFixed(2);
     chargerDepuisStockage();
     categorieChoisie = null;
     rafraichirTout();
@@ -3413,22 +3406,6 @@ function demarrer() {
   });
 
   // — Outils de test (À RETIRER en version finale)
-  const revenuMoyenEnregistre = localStorage.getItem(CLE_REVENU_MOYEN);
-  const revenuMoyenCentimes = revenuMoyenEnregistre === null
-    ? REVENU_MOYEN_DEFAUT : Number(revenuMoyenEnregistre);
-  $('champ-revenu-moyen').value = (Number.isSafeInteger(revenuMoyenCentimes) &&
-    revenuMoyenCentimes > 0 ? revenuMoyenCentimes : REVENU_MOYEN_DEFAUT) / 100;
-  $('champ-revenu-moyen').addEventListener('change', function () {
-    const montant = parseMontant(this.value);
-    if (montant === null) {
-      alert('Saisis un revenu mensuel moyen valide.');
-      this.value = (REVENU_MOYEN_DEFAUT / 100).toFixed(2);
-      localStorage.setItem(CLE_REVENU_MOYEN, String(REVENU_MOYEN_DEFAUT));
-      return;
-    }
-    this.value = (montant / 100).toFixed(2);
-    localStorage.setItem(CLE_REVENU_MOYEN, String(montant));
-  });
   $('bouton-jeu-test').addEventListener('click', installerJeuDeTest);
   $('bouton-purge-test').addEventListener('click', purgerDonneesTest);
 
