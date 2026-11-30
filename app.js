@@ -1062,7 +1062,7 @@ function afficherTotalMois() {
   const depensesMois = totalSurPeriode(bornes);
   const revenusMois = revenuSurPeriode(bornes);
   $('total-mois').textContent = label + ' — Revenus ' + formaterEuros(revenusMois) +
-    ' · Dépenses ' + formaterEuros(depensesMois) + ' · Solde ' +
+    ' · Dépenses ' + formaterEuros(depensesMois) + ' · Balance ' +
     formaterSolde(revenusMois - depensesMois);
   rendreAccueil();
 }
@@ -1521,7 +1521,7 @@ function rendreBilan() {
   for (const [libelle, montant] of [
     ['Revenus', formaterEuros(totalRevenus)],
     ['Dépenses', formaterEuros(total)],
-    ['Solde', formaterSolde(totalRevenus - total)],
+    ['Balance', formaterSolde(totalRevenus - total)],
   ]) {
     const ligne = document.createElement('p');
     ligne.className = 'bilan-resume-ligne';
