@@ -648,7 +648,7 @@ const ONGLET_REGLAGES = new Set([
   'reglages-initialisation', 'edition-categorie-label',
 ]);
 let dernierOngletBudget = null;
-let dernierOngletCourses = 'saisir';
+let dernierOngletCourses = 'liste-courses';
 
 function afficherOnglet(nom) {
   if (!ONGLET_REGLAGES.has(nom)) ongletAvantReglages = nom;
@@ -660,7 +660,7 @@ function afficherOnglet(nom) {
   $('titre-mode').textContent = mode === 'budget' ? '📊 Suivre mon budget' : '🛒 Faire mes courses';
   $('bouton-changer-mode').textContent = mode === 'budget' ? '⇄ Courses' : '⇄ Budget';
   $('bouton-changer-mode').dataset.cible = mode === 'budget' ? 'courses' : 'budget';
-  document.querySelector('nav').hidden = mode === null;
+  document.querySelector('nav').hidden = mode !== 'budget';
   $('total-mois').hidden = mode !== 'budget';
   const reglagesOuverts = ONGLET_REGLAGES.has(nom);
   const boutonReglages = $('bouton-reglages');
@@ -675,7 +675,8 @@ function afficherOnglet(nom) {
     bouton.hidden = bouton.dataset.modeNavigation !== mode;
     bouton.classList.toggle('actif', bouton.dataset.onglet === nom);
   }
-  $('bouton-saisir').hidden = !['bilan', 'projection', 'historique'].includes(nom);
+  $('bouton-saisir').hidden =
+    !['liste-courses', 'bilan', 'projection', 'historique'].includes(nom);
   $('bouton-abandonner-saisie').hidden =
     !(nom === 'saisir' && origineSaisieTicket !== 'saisir' && $('bouton-annuler').hidden);
   for (const section of document.querySelectorAll('main > section')) {
