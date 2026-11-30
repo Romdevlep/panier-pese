@@ -231,25 +231,20 @@
           <option value="projection">Projection</option>
           <option value="historique">Historique</option>
         </select>
-        <label for="champ-revenu-moyen">Salaire net moyen (€ / mois)</label>
-        <input id="champ-revenu-moyen" type="number" inputmode="decimal"
-               step="0.01" min="0.01" value="2000">
-        <p class="info">Utilisé pour les revenus du jeu de test et son récurrent de salaire, pris en compte dans la projection.</p>
       </div>
       <div class="carte">
-        <h2>Récurrents</h2>
+        <h2>Dépenses</h2>
+        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-categories">Catégories</button>
+        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-labels">Labels</button>
+        <h3>Récurrents</h3>
         <p class="info">Les prochaines échéances sont prévisionnelles. Confirme-les lorsqu’elles arrivent pour les enregistrer dans l’historique.</p>
-        <div id="liste-abonnements"></div>
-        <details id="details-abonnement">
-          <summary id="resume-form-abonnement">Ajouter un récurrent</summary>
-          <form id="form-abonnement">
+        <div id="liste-abonnements-depense"></div>
+        <button type="button" class="bouton secondaire" data-ajout-abonnement="depense">Ajouter une dépense récurrente</button>
+        <div id="emplacement-abonnement-depense">
+          <form id="form-abonnement" hidden>
+            <h3 id="titre-form-abonnement">Ajouter un récurrent</h3>
             <label for="champ-nom-abonnement">Nom</label>
             <input id="champ-nom-abonnement" type="text" maxlength="60" required>
-            <label for="select-type-abonnement">Type</label>
-            <select id="select-type-abonnement">
-              <option value="depense">Dépense</option>
-              <option value="revenu">Rentrée d’argent</option>
-            </select>
             <label for="champ-montant-abonnement">Montant (€)</label>
             <input id="champ-montant-abonnement" type="number" inputmode="decimal"
                    step="0.01" min="0" placeholder="0,00" required>
@@ -272,15 +267,22 @@
                    aria-label="Choisir la prochaine échéance" hidden></div>
             </div>
             <button type="submit" id="bouton-valider-abonnement" class="bouton">Créer le récurrent</button>
-            <button type="button" id="bouton-annuler-edition-abonnement" class="bouton secondaire" hidden>Annuler la modification</button>
+            <button type="button" id="bouton-annuler-edition-abonnement" class="bouton secondaire">Annuler</button>
           </form>
-        </details>
+        </div>
       </div>
-      <div class="carte menu-reglages">
-        <h2>Organisation</h2>
-        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-categories">Catégories</button>
-        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-labels">Labels</button>
+      <div class="carte">
+        <h2>Revenus</h2>
+        <label for="champ-revenu-moyen">Salaire net moyen (€ / mois)</label>
+        <input id="champ-revenu-moyen" type="number" inputmode="decimal"
+               step="0.01" min="0.01" value="2000">
+        <p class="info">Utilisé pour les revenus du jeu de test et son récurrent de salaire, pris en compte dans la projection.</p>
         <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-categories-revenus">Catégories de revenus</button>
+        <h3>Récurrents</h3>
+        <p class="info">Les prochaines échéances sont prévisionnelles. Confirme-les lorsqu’elles arrivent pour les enregistrer dans l’historique.</p>
+        <div id="liste-abonnements-revenu"></div>
+        <button type="button" class="bouton secondaire" data-ajout-abonnement="revenu">Ajouter un revenu récurrent</button>
+        <div id="emplacement-abonnement-revenu"></div>
       </div>
       <div class="carte">
         <h2>Sauvegarde</h2>

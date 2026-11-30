@@ -49,10 +49,12 @@ niveau de détail.
   bouton ⇄ pour passer d'un mode à l'autre, onglets Liste et Saisie ticket
   en mode courses, sous-onglets Bilan, Projection et Historique en mode budget ;
   bouton Saisir accessible en mode budget et
-  Réglages via la roue dentée : préférences, récurrents, sauvegarde et zone de
-  danger accessibles directement ; écrans séparés pour les catégories, labels,
-  catégories de revenus et l'initialisation ; choix de la page d'ouverture
-  (accueil par défaut, ou Bilan, Projection, Historique)
+  Réglages via la roue dentée : préférences, dépenses, revenus, sauvegarde et
+  zone de danger accessibles directement ; les récurrents sont séparés entre
+  dépenses et revenus, et leur type est fixé par le bloc choisi. Les catégories,
+  labels, catégories de revenus et l'initialisation ont des écrans séparés ;
+  choix de la page d'ouverture (accueil par défaut, ou Bilan, Projection,
+  Historique)
 - 🔒 **100 % local** : les données ne quittent jamais l'appareil
 - 📥 Export / import JSON complet (opérations, catégories, liste de courses,
   récurrents et réglages budgétaires) et export CSV signé pour Excel
@@ -82,7 +84,7 @@ niveau de détail.
 - **Comment tester ?** Ouvrir `index.html` dans un navigateur. Un jeu de test
   reproductible (2 dépenses unitaires, 18 tickets répartis sur 6 mois, revenus
   et récurrents) est disponible dans **Réglages → Zone de danger** ; le salaire
-  net moyen se règle dans **Réglages → Préférences** et sert aux revenus du jeu
+  net moyen se règle dans **Réglages → Revenus** et sert aux revenus du jeu
   et à leur projection future. Pour essayer la simulation
   d'un ticket, aller dans **Saisir** et cliquer sur **Simuler un ticket (V2)**.
   La simulation de ticket concerne les dépenses ; le bouton n’apparaît pas pour
