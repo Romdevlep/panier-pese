@@ -21,6 +21,8 @@ niveau de détail.
   alcool, vices…
 - 🧾 **Tickets** : chaque saisie est atomique — une ligne dans l'historique,
   un détail consultable (les lignes du ticket) derrière un simple tap
+- 🛒 **Liste de courses** : produits et quantités libres, suggestions issues
+  des tickets précédents et validation d’achat avec confirmation
 - 💶 **Budget global** : saisie des dépenses et des revenus, avec des
   catégories distinctes
 - 🔁 **Abonnements** : échéances hebdomadaires, mensuelles ou annuelles
@@ -44,13 +46,14 @@ niveau de détail.
   proposés dans l'évolution se choisissent dans leur écran de modification
 - 🧭 **Navigation et préférences** : écran d'accueil à deux gros boutons
   (« Suivre mon budget » avec la balance du mois, « Faire mes courses »),
-  bouton ⇄ pour passer d'un mode à l'autre, sous-onglets Bilan, Projection et
-  Historique en mode budget ; bouton Saisir accessible en mode budget et
+  bouton ⇄ pour passer d'un mode à l'autre, onglets Liste et Saisie ticket
+  en mode courses, sous-onglets Bilan, Projection et Historique en mode budget ;
+  bouton Saisir accessible en mode budget et
   Réglages via la roue dentée ; choix de la page d'ouverture (accueil par défaut,
   ou Bilan, Projection, Historique)
 - 🔒 **100 % local** : les données ne quittent jamais l'appareil
-- 📥 Export / import JSON complet (opérations, catégories, abonnements et
-  réglages budgétaires) et export CSV signé pour Excel
+- 📥 Export / import JSON complet (opérations, catégories, liste de courses,
+  abonnements et réglages budgétaires) et export CSV signé pour Excel
 
 ## État du projet
 

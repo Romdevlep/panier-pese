@@ -17,6 +17,7 @@ const CLE_PREF_MOIS      = 'pp_pref_mois';
 const CLE_PREF_ACCUEIL   = 'pp_pref_accueil';
 const CLE_AIDE_TICKET    = 'pp_aide_ticket_vue';
 const CLE_TICKETS        = 'pp_tickets';
+const CLE_LISTE_COURSES  = 'pp_liste_courses';
 const CLE_LABELS         = 'pp_labels';
 const CLE_REVENUS        = 'pp_revenus';
 const CLE_CATEGORIES_REVENUS = 'pp_categories_revenus';
@@ -95,6 +96,7 @@ let editionEnCours  = null;  // id de l'opération en cours de modification (sin
 let editionType = 'depense';
 let labelsOperation = [];   // labels choisis pendant la modification d'une dépense manuelle
 let tickets = [];              // { id, magasin, date, lignes, source, creeLe }
+let listeCourses = [];         // { id, libelle, quantite, achete }
 let simuTicketEnEdition = null; // id du ticket affiché (null = nouveau)
 let simuMode = 'creation';      // 'creation' | 'consultation' | 'edition'
 let labels = [];       // { id, nom, couleur, archivee, suiviEvolution }
@@ -565,6 +567,12 @@ function chargerDepuisStockage() {
   horizonProjection = normaliserHorizonProjection(horizonEnregistre);
   try { tickets = JSON.parse(localStorage.getItem(CLE_TICKETS)) ?? []; }
   catch { tickets = []; }
+  try {
+    listeCourses = (JSON.parse(localStorage.getItem(CLE_LISTE_COURSES)) ?? [])
+      .filter((produit) => produit && typeof produit.id === 'string' &&
+        typeof produit.libelle === 'string' && typeof produit.quantite === 'string' &&
+        typeof produit.achete === 'boolean');
+  } catch { listeCourses = []; }
   try { labels = JSON.parse(localStorage.getItem(CLE_LABELS)) ?? []; }
   catch { labels = []; }
   if (labels.length === 0) {
@@ -600,6 +608,7 @@ function sauvegarder() {
   localStorage.setItem(CLE_SOLDE_INITIAL_VERROUILLE, String(soldeInitialVerrouille));
   localStorage.setItem(CLE_HORIZON_PROJECTION, String(horizonProjection));
   localStorage.setItem(CLE_TICKETS, JSON.stringify(tickets));
+  localStorage.setItem(CLE_LISTE_COURSES, JSON.stringify(listeCourses));
   localStorage.setItem(CLE_LABELS, JSON.stringify(labels));
 }
 
@@ -631,21 +640,23 @@ function montrerToast(message) {
 
 // Chaque écran appartient à un mode ; l'accueil et les réglages n'en ont pas.
 const MODE_PAR_ONGLET = {
-  saisir: 'courses', simulation: 'courses',
+  'liste-courses': 'courses', saisir: 'courses', simulation: 'courses',
   bilan: 'budget', projection: 'budget', historique: 'budget',
 };
 let dernierOngletBudget = null;
+let dernierOngletCourses = 'saisir';
 
 function afficherOnglet(nom) {
   if (nom !== 'reglages' && nom !== 'edition-categorie-label') ongletAvantReglages = nom;
   const mode = MODE_PAR_ONGLET[nom] || null;
   if (mode === 'budget') dernierOngletBudget = nom;
+  if (mode === 'courses' && nom !== 'simulation') dernierOngletCourses = nom;
   document.body.dataset.ecran = nom;
   $('barre-mode').hidden = !mode;
   $('titre-mode').textContent = mode === 'budget' ? '📊 Suivre mon budget' : '🛒 Faire mes courses';
   $('bouton-changer-mode').textContent = mode === 'budget' ? '⇄ Courses' : '⇄ Budget';
   $('bouton-changer-mode').dataset.cible = mode === 'budget' ? 'courses' : 'budget';
-  document.querySelector('nav').hidden = mode !== 'budget';
+  document.querySelector('nav').hidden = mode === null;
   $('total-mois').hidden = mode !== 'budget';
   const reglagesOuverts = nom === 'reglages' || nom === 'edition-categorie-label';
   const boutonReglages = $('bouton-reglages');
@@ -656,6 +667,7 @@ function afficherOnglet(nom) {
 
   // Marque le bouton actif, montre la section correspondante.
   for (const bouton of document.querySelectorAll('nav button')) {
+    bouton.hidden = bouton.dataset.modeNavigation !== mode;
     bouton.classList.toggle('actif', bouton.dataset.onglet === nom);
   }
   $('bouton-saisir').hidden = !['bilan', 'projection', 'historique'].includes(nom);
@@ -664,6 +676,7 @@ function afficherOnglet(nom) {
   }
   // Chaque onglet recharge son contenu à l'entrée (donc toujours à jour).
   if (nom === 'accueil')    rendreAccueil();
+  if (nom === 'liste-courses') rendreListeCourses();
   if (nom === 'historique') rendreHistorique();
   if (nom === 'bilan')      rendreBilan();
   if (nom === 'projection') rendreProjection();
@@ -676,7 +689,79 @@ function afficherMode(mode) {
     const pref = prefAccueil();
     afficherOnglet(dernierOngletBudget || (pref === 'accueil' ? 'bilan' : pref));
   } else {
-    afficherOnglet('saisir');
+    afficherOnglet(dernierOngletCourses);
+  }
+}
+
+/* ---------- 7-bis. ONGLET LISTE DE COURSES ---------- */
+
+function rendreListeCourses() {
+  const suggestions = $('suggestions-produits');
+  suggestions.innerHTML = '';
+  const libellesVus = new Set();
+  const ticketsRecents = [...tickets].sort((a, b) => b.date.localeCompare(a.date));
+  for (const ticket of ticketsRecents) {
+    for (const ligne of ticket.lignes || []) {
+      const libelle = ligne.label.trim();
+      const cle = normaliser(libelle);
+      if (!libelle || libellesVus.has(cle)) continue;
+      libellesVus.add(cle);
+      const option = document.createElement('option');
+      option.value = libelle;
+      suggestions.appendChild(option);
+    }
+  }
+
+  const conteneur = $('liste-courses');
+  conteneur.innerHTML = '';
+  if (listeCourses.length === 0) {
+    const vide = document.createElement('p');
+    vide.className = 'vide';
+    vide.textContent = 'Ta liste de courses est vide.';
+    conteneur.appendChild(vide);
+    return;
+  }
+
+  const restants = listeCourses.filter((produit) => !produit.achete).length;
+  const titre = document.createElement('h2');
+  titre.className = 'titre-liste-courses';
+  titre.textContent = 'À acheter (' + restants + ')';
+  conteneur.appendChild(titre);
+
+  const tries = [...listeCourses].sort((a, b) => Number(a.achete) - Number(b.achete));
+  for (const produit of tries) {
+    const ligne = document.createElement('div');
+    ligne.className = 'course-ligne' + (produit.achete ? ' course-achetee' : '');
+
+    const details = document.createElement('div');
+    details.className = 'course-details';
+    const libelle = document.createElement('strong');
+    libelle.textContent = produit.libelle;
+    details.appendChild(libelle);
+    if (produit.quantite) {
+      const quantite = document.createElement('small');
+      quantite.textContent = produit.quantite;
+      details.appendChild(quantite);
+    }
+
+    const valider = document.createElement('button');
+    valider.type = 'button';
+    valider.className = 'course-validation';
+    valider.textContent = produit.achete ? 'Rétablir' : 'Acheter';
+    valider.setAttribute('aria-label',
+      (produit.achete ? 'Rétablir ' : 'Valider l’achat de ') + produit.libelle);
+    valider.addEventListener('click', () => {
+      if (!produit.achete &&
+          !confirm('Confirmer l’achat de « ' + produit.libelle + ' » ?')) return;
+      produit.achete = !produit.achete;
+      sauvegarder();
+      rendreListeCourses();
+      montrerToast(produit.achete ? 'Achat confirmé ✔' : 'Produit remis dans la liste');
+    });
+
+    ligne.appendChild(details);
+    ligne.appendChild(valider);
+    conteneur.appendChild(ligne);
   }
 }
 
@@ -1956,6 +2041,7 @@ function exporterJSON() {
     soldeInitialVerrouille,
     horizonProjection,
     tickets,
+    listeCourses,
     labels,
   };
   telecharger(
@@ -2000,7 +2086,9 @@ async function importerJSON(fichier) {
       throw new Error('format inattendu');
     }
 
-    for (const cle of ['categoriesRevenus', 'revenus', 'abonnements', 'tickets', 'labels']) {
+    for (const cle of [
+      'categoriesRevenus', 'revenus', 'abonnements', 'tickets', 'listeCourses', 'labels',
+    ]) {
       if (donnees[cle] !== undefined && !Array.isArray(donnees[cle])) {
         throw new Error('format inattendu');
       }
@@ -2022,6 +2110,7 @@ async function importerJSON(fichier) {
       depenses: 0,
       revenus: 0,
       tickets: 0,
+      listeCourses: 0,
       labels: 0,
       abonnements: 0,
     };
@@ -2188,6 +2277,23 @@ async function importerJSON(fichier) {
       }
     );
 
+    const listeCoursesValide = validerCollection(
+      donnees.listeCourses === undefined ? [] : donnees.listeCourses,
+      'listeCourses',
+      (produit) => {
+        if (!produit || typeof produit !== 'object' || Array.isArray(produit) ||
+            !texteNonVide(produit.id) || !texteNonVide(produit.libelle) ||
+            !optionTexteValide(produit, 'quantite') ||
+            !optionBoolValide(produit, 'achete')) return null;
+        return {
+          ...produit,
+          libelle: produit.libelle.trim(),
+          quantite: produit.quantite ?? '',
+          achete: produit.achete ?? false,
+        };
+      }
+    );
+
     // Une dépense comptable issue d'un ticket n'est utile que si ce ticket a
     // lui aussi survécu à la validation ; sinon elle disparaîtrait de
     // l'historique tout en restant incluse dans le bilan.
@@ -2204,12 +2310,14 @@ async function importerJSON(fichier) {
         categoriesValides.length + ' catégories, ' +
         categoriesRevenusValides.length + ' catégories de revenus, ' +
         depensesValides.length + ' dépenses, ' + revenusValides.length + ' revenus, ' +
-        ticketsValides.length + ' tickets, ' + labelsValides.length + ' labels et ' +
+        ticketsValides.length + ' tickets, ' + listeCoursesValide.length +
+        ' produits dans la liste, ' + labelsValides.length + ' labels et ' +
         abonnementsValides.length + ' abonnements)\nRejetés : ' +
         rejetes.categories + ' catégorie(s), ' +
         rejetes.categoriesRevenus + ' catégorie(s) de revenus, ' +
         rejetes.depenses + ' dépense(s), ' + rejetes.revenus + ' revenu(s), ' +
-        rejetes.tickets + ' ticket(s), ' + rejetes.labels + ' label(s) et ' +
+        rejetes.tickets + ' ticket(s), ' + rejetes.listeCourses +
+        ' produit(s) de liste, ' + rejetes.labels + ' label(s) et ' +
         rejetes.abonnements + ' abonnement(s).')) return;
 
     categories = categoriesValides;
@@ -2226,11 +2334,13 @@ async function importerJSON(fichier) {
       ? donnees.soldeInitialVerrouille : soldeImporteValide;
     horizonProjection = normaliserHorizonProjection(donnees.horizonProjection);
     tickets = ticketsValides;
+    listeCourses = listeCoursesValide;
     labels = labelsValides;
     sauvegarder();
     rafraichirTout();
     montrerToast('Import réussi : ' + depenses.length + ' dépenses, ' +
-      revenus.length + ' revenus et ' + abonnements.length + ' abonnements ✔');
+      revenus.length + ' revenus, ' + abonnements.length +
+      ' abonnements et ' + listeCourses.length + ' produits ✔');
   } catch {
     alert('Fichier illisible ou format inattendu.');
   }
@@ -2302,6 +2412,7 @@ function installerJeuDeTest() {
   localStorage.removeItem(CLE_SOLDE_INITIAL_VERROUILLE);
   localStorage.removeItem(CLE_HORIZON_PROJECTION);
   localStorage.removeItem(CLE_TICKETS);
+  localStorage.removeItem(CLE_LISTE_COURSES);
   localStorage.removeItem(CLE_LABELS);
   localStorage.removeItem(CLE_DERNIER_EXPORT);
    
@@ -2844,6 +2955,7 @@ function rafraichirTout() {
     $('select-type-operation').value === 'revenu' ? $('champ-categorie').value : categorieChoisie);
   remplirCategoriesAbonnement($('select-type-abonnement').value || 'depense');
   rendreChips();
+  rendreListeCourses();
   afficherTotalMois();
   rendreHistorique();
   rendreBilan();
@@ -2984,6 +3096,23 @@ function demarrer() {
 
   // — Historique : la recherche refiltre à chaque frappe.
   $('champ-recherche').addEventListener('input', rendreHistorique);
+  $('form-ajout-course').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const libelle = $('champ-produit-course').value.trim();
+    if (!libelle) return;
+    listeCourses.push({
+      id: nouvelId(),
+      libelle,
+      quantite: $('champ-quantite-course').value.trim(),
+      achete: false,
+    });
+    sauvegarder();
+    $('champ-produit-course').value = '';
+    $('champ-quantite-course').value = '1';
+    rendreListeCourses();
+    $('champ-produit-course').focus();
+    montrerToast('Produit ajouté à la liste ✔');
+  });
 
   // — Réglages : formulaire d'ajout de catégorie
   $('select-pref-accueil').value = prefAccueil();
@@ -3147,6 +3276,7 @@ function demarrer() {
     localStorage.removeItem(CLE_HORIZON_PROJECTION);
     localStorage.removeItem(CLE_REVENU_MOYEN_TEST);
     localStorage.removeItem(CLE_TICKETS);
+    localStorage.removeItem(CLE_LISTE_COURSES);
     localStorage.removeItem(CLE_LABELS);
     localStorage.removeItem(CLE_DERNIER_EXPORT);
     $('champ-revenu-moyen-test').value = (REVENU_MOYEN_TEST_DEFAUT / 100).toFixed(2);

@@ -205,6 +205,25 @@ input:focus, select:focus { outline: 2px solid var(--vert); border-color: var(--
 }
 .vide { color: var(--texte-secondaire); }
 
+/* ---------- Liste de courses ---------- */
+.titre-liste-courses { margin: 18px 0 8px; font-size: 1rem; }
+.course-ligne {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; margin-bottom: 6px;
+  border: 1px solid var(--bord); border-radius: 10px; background: var(--carte);
+}
+.course-details { flex: 1; min-width: 0; }
+.course-details strong { display: block; overflow-wrap: anywhere; }
+.course-details small { display: block; color: var(--texte-secondaire); }
+.course-achetee { opacity: 0.65; }
+.course-achetee .course-details strong { text-decoration: line-through; }
+.course-validation {
+  flex: 0 0 auto; padding: 8px 12px; border: 1px solid var(--vert);
+  border-radius: 999px; background: var(--carte); color: var(--vert);
+  font-size: 0.9rem; font-weight: 600;
+}
+.course-achetee .course-validation { border-color: var(--bord); color: var(--texte-secondaire); }
+
 /* ---------- Bilan (barres en CSS pur, sans lib de graphiques) ---------- */
 .bilan-ligne { margin: 10px 0; }
 .bilan-resume-ligne {
