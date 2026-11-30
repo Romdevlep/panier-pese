@@ -645,10 +645,9 @@ const MODE_PAR_ONGLET = {
   bilan: 'budget', projection: 'budget', historique: 'budget',
 };
 const ONGLET_REGLAGES = new Set([
-  'reglages', 'reglages-preferences', 'reglages-recurrents',
+  'reglages',
   'reglages-categories', 'reglages-labels', 'reglages-categories-revenus',
-  'reglages-sauvegarde', 'reglages-initialisation', 'reglages-zone-danger',
-  'edition-categorie-label',
+  'reglages-initialisation', 'edition-categorie-label',
 ]);
 let dernierOngletBudget = null;
 let dernierOngletCourses = 'saisir';

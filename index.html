@@ -218,23 +218,6 @@
     <!-- ============ RÉGLAGES ============ -->
     <section id="onglet-reglages" hidden>
       <div class="carte">
-        <h2>Réglages</h2>
-        <div class="menu-reglages">
-          <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-preferences">Préférences</button>
-          <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-recurrents">Récurrents</button>
-          <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-categories">Catégories</button>
-          <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-labels">Labels</button>
-          <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-categories-revenus">Catégories de revenus</button>
-          <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-sauvegarde">Sauvegarde</button>
-          <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-initialisation">Initialisation</button>
-          <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-zone-danger">Zone de danger</button>
-        </div>
-      </div>
-    </section>
-
-    <section id="onglet-reglages-preferences" hidden>
-      <div class="carte">
-        <button type="button" class="bouton secondaire retour-reglages" data-retour-reglages>← Réglages</button>
         <h2>Préférences</h2>
         <label for="select-pref-mois">« Ce mois-ci » désigne…</label>
         <select id="select-pref-mois">
@@ -253,11 +236,7 @@
                step="0.01" min="0.01" value="2000">
         <p class="info">Utilisé pour les revenus du jeu de test et son récurrent de salaire, pris en compte dans la projection.</p>
       </div>
-    </section>
-
-    <section id="onglet-reglages-recurrents" hidden>
       <div class="carte">
-        <button type="button" class="bouton secondaire retour-reglages" data-retour-reglages>← Réglages</button>
         <h2>Récurrents</h2>
         <p class="info">Les prochaines échéances sont prévisionnelles. Confirme-les lorsqu’elles arrivent pour les enregistrer dans l’historique.</p>
         <div id="liste-abonnements"></div>
@@ -296,6 +275,31 @@
             <button type="button" id="bouton-annuler-edition-abonnement" class="bouton secondaire" hidden>Annuler la modification</button>
           </form>
         </details>
+      </div>
+      <div class="carte menu-reglages">
+        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-categories">Catégories</button>
+        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-labels">Labels</button>
+        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-categories-revenus">Catégories de revenus</button>
+      </div>
+      <div class="carte">
+        <h2>Sauvegarde</h2>
+        <p id="info-export" class="info"></p>
+        <button id="bouton-export-json" class="bouton">Exporter tout (JSON)</button>
+        <button id="bouton-export-csv" class="bouton secondaire">Exporter pour Excel (CSV)</button>
+        <button id="bouton-importer" class="bouton secondaire"
+                onclick="document.getElementById('champ-import').click()">
+          Importer un export JSON
+        </button>
+        <input type="file" id="champ-import" accept=".json,application/json" hidden>
+      </div>
+      <div class="carte">
+        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-initialisation">Initialisation</button>
+      </div>
+      <div class="carte">
+        <h2>Zone de danger</h2>
+        <button id="bouton-jeu-test" class="bouton secondaire">Installer un jeu de test (dépenses, tickets, revenus, récurrents)</button>
+        <button id="bouton-purge-test" class="bouton secondaire">Retirer les données de test</button>
+        <button id="bouton-reinit" class="bouton danger">Effacer toutes les données</button>
       </div>
     </section>
 
@@ -345,21 +349,6 @@
       </div>
     </section>
 
-    <section id="onglet-reglages-sauvegarde" hidden>
-      <div class="carte">
-        <button type="button" class="bouton secondaire retour-reglages" data-retour-reglages>← Réglages</button>
-        <h2>Sauvegarde</h2>
-        <p id="info-export" class="info"></p>
-        <button id="bouton-export-json" class="bouton">Exporter tout (JSON)</button>
-        <button id="bouton-export-csv" class="bouton secondaire">Exporter pour Excel (CSV)</button>
-        <button id="bouton-importer" class="bouton secondaire"
-                onclick="document.getElementById('champ-import').click()">
-          Importer un export JSON
-        </button>
-        <input type="file" id="champ-import" accept=".json,application/json" hidden>
-      </div>
-    </section>
-
     <section id="onglet-reglages-initialisation" hidden>
       <div class="carte">
         <button type="button" class="bouton secondaire retour-reglages" data-retour-reglages>← Réglages</button>
@@ -381,16 +370,6 @@
         <p class="info">Le montant correspond au solde en fin de journée ; les opérations des jours suivants sont ajoutées à la projection.</p>
         <button id="bouton-enregistrer-solde" type="button" class="bouton">Enregistrer et verrouiller</button>
         <button id="bouton-modifier-solde" type="button" class="bouton secondaire" hidden>Modifier le solde de départ</button>
-      </div>
-    </section>
-
-    <section id="onglet-reglages-zone-danger" hidden>
-      <div class="carte">
-        <button type="button" class="bouton secondaire retour-reglages" data-retour-reglages>← Réglages</button>
-        <h2>Zone de danger</h2>
-        <button id="bouton-jeu-test" class="bouton secondaire">Installer un jeu de test (dépenses, tickets, revenus, récurrents)</button>
-        <button id="bouton-purge-test" class="bouton secondaire">Retirer les données de test</button>
-        <button id="bouton-reinit" class="bouton danger">Effacer toutes les données</button>
       </div>
     </section>
 
