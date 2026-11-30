@@ -108,6 +108,37 @@ Point concerné : `rendreHistorique()` dans `app.js`.
 - [ ] Vérifier que les constantes et textes liés aux tests sont clairement
       isolés du fonctionnement utilisateur.
 
+## Stratégie de réorganisation
+
+### Avant de terminer la phase C
+
+- [ ] Réaliser une relecture légère sans grande refactorisation.
+- [ ] Renommer les variables ou fonctions dont le rôle est ambigu.
+- [ ] Supprimer le code mort et les branches temporaires devenues inutiles.
+- [ ] Extraire seulement les petits calculs et helpers vraiment réutilisés.
+- [ ] Ajouter des commentaires pédagogiques sur les notions déjà stabilisées.
+- [ ] Éviter de déplacer massivement du code tant que le stockage et les tickets
+      évoluent encore.
+- [ ] Faire accompagner chaque nettoyage important par un test de non-régression.
+
+### Pendant la phase D
+
+- [ ] Réorganiser en profondeur après stabilisation du schéma de données.
+- [ ] Séparer les modèles métier, le stockage, les calculs, la navigation et
+      l'interface.
+- [ ] Transformer les calculs indépendants du DOM en fonctions pures testables.
+- [ ] Regrouper les règles liées aux tickets, opérations, récurrents et
+      projections dans des modules distincts.
+- [ ] Commenter en détail les interfaces et responsabilités stabilisées.
+
+### Ordre recommandé
+
+1. Stabiliser les comportements de l'étape C.
+2. Ajouter les tests indispensables.
+3. Effectuer la relecture pédagogique et les petits nettoyages.
+4. Migrer vers la structure modulaire de la phase D.
+5. Commenter en détail les contrats et flux devenus stables.
+
 ## Accessibilité
 
 - [ ] Remplacer les `div` cliquables par de vrais boutons ou les rendre
@@ -173,7 +204,12 @@ Décisions à confirmer :
 
 ## Zones à commenter pour apprendre le code
 
-Ces fonctions méritent des commentaires pédagogiques détaillés :
+Le commentaire exhaustif ne sera pas fait dès maintenant : plusieurs flux,
+notamment la persistance et les tickets, vont encore changer pendant la
+transition vers la phase D. Les explications seront ajoutées progressivement
+aux concepts stabilisés afin d'éviter d'entretenir des commentaires obsolètes.
+
+Ces fonctions mériteront des commentaires pédagogiques détaillés :
 
 1. `chargerDepuisStockage()` : chargement, validation et migration.
 2. `sauvegarder()` : persistance et atomicité.
