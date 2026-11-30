@@ -126,7 +126,7 @@ let simuTicketEnEdition = null; // id du ticket affiché (null = nouveau)
 let simuMode = 'creation';      // 'creation' | 'consultation' | 'edition'
 let origineTicket = 'saisir';
 let origineSaisieTicket = 'saisir';
-let labels = [];       // { id, nom, couleur, archivee, suiviEvolution }
+let labels = [];       // { id, nom, couleur, archivee }
 let simuLabels = [];   // labels posés sur le ticket EN COURS de création/édition
 let bilanDimension = 'categorie';
 let simuEtatInitial = '';
@@ -629,6 +629,7 @@ function chargerDepuisStockage() {
     }));
   }
   labels.forEach((label, i) => {
+    delete label.suiviEvolution;
     const ancienneCouleur = PALETTE_LABELS[i % PALETTE_LABELS.length];
     if (!label.couleur ||
         (!paletteSemantiqueAppliquee && label.couleur === ancienneCouleur)) {
@@ -1307,7 +1308,7 @@ function construireCarteEvolution(lignes) {
     .filter((c) => c.suiviEvolution !== false && totauxCategories.has(c.id))
     .sort((a, z) => totauxCategories.get(z.id) - totauxCategories.get(a.id));
   const labelsSuivis = labels
-    .filter((l) => l.suiviEvolution !== false && totauxLabels.has(l.id))
+    .filter((l) => totauxLabels.has(l.id))
     .sort((a, z) => totauxLabels.get(z.id) - totauxLabels.get(a.id));
   if (!parLabel && categoriesSuivies.length) {
     for (const categorie of categoriesSuivies) {
@@ -1327,11 +1328,11 @@ function construireCarteEvolution(lignes) {
   }
   if (!parLabel) {
     selectPerimetre.appendChild(new Option('Catégories non suivies', 'non-suivies'));
-  } else {
-    selectPerimetre.appendChild(new Option('Labels non suivis', 'labels-non-suivis'));
   }
   if (![...selectPerimetre.options].some((option) => option.value === bilanPerimetre)) {
-    bilanPerimetre = parLabel ? 'labels-non-suivis' : 'non-suivies';
+    bilanPerimetre = parLabel
+      ? (labelsSuivis.length ? 'label:' + labelsSuivis[0].id : 'non-suivies')
+      : 'non-suivies';
   }
   selectPerimetre.value = bilanPerimetre;
   carte.appendChild(libellePerimetre);
@@ -1444,28 +1445,6 @@ function totalMoisEvolution(mois) {
           categorie && categorie.suiviEvolution === false;
       })
       .reduce((somme, d) => somme + d.montant, 0);
-  }
-  if (bilanPerimetre === 'labels-non-suivis') {
-    let total = 0;
-    for (const depense of depenses) {
-      if (depense.ticketId || depense.date.slice(0, 7) !== mois ||
-          depense.date > dateLocale()) continue;
-      if ((depense.labels || []).some((id) => {
-        const label = labelParId(id);
-        return label && label.suiviEvolution === false;
-      })) total += depense.montant;
-    }
-    for (const ticket of tickets) {
-      if (ticket.date.slice(0, 7) !== mois || ticket.date > dateLocale()) continue;
-      for (const ligne of ticket.lignes || []) {
-        const ids = new Set([...(ticket.labels || []), ...(ligne.labels || [])]);
-        if ([...ids].some((id) => {
-          const label = labelParId(id);
-          return label && label.suiviEvolution === false;
-        })) total += ligne.cents;
-      }
-    }
-    return total;
   }
 
   const [type, id] = bilanPerimetre.split(':');
@@ -1652,11 +1631,9 @@ function rendreBilan() {
 
   // — Évolution : vue de tendance, toujours en MOIS CALENDARIRES,
   //   ancrée sur aujourd'hui (indépendante de la période sélectionnée).
-  if (bilanDimension === 'label' &&
-      !bilanPerimetre.startsWith('label:') &&
-      bilanPerimetre !== 'labels-non-suivis') {
-    const premier = labels.find((l) => l.suiviEvolution !== false);
-    bilanPerimetre = premier ? 'label:' + premier.id : 'labels-non-suivis';
+  if (bilanDimension === 'label' && !bilanPerimetre.startsWith('label:')) {
+    const premier = labels.find((label) => label.id);
+    bilanPerimetre = premier ? 'label:' + premier.id : 'tout';
   } else if (bilanDimension === 'categorie' &&
       (bilanPerimetre === 'tout' || bilanPerimetre.startsWith('label:'))) {
     bilanPerimetre = 'non-suivies';
@@ -1666,8 +1643,7 @@ function rendreBilan() {
     const element = typePerimetre === 'categorie' ? categorieParId(idPerimetre)
       : typePerimetre === 'label' ? labelParId(idPerimetre) : null;
     if (!element || element.suiviEvolution === false) {
-      const premier = bilanDimension === 'label'
-        ? labels.find((l) => l.suiviEvolution !== false) : null;
+      const premier = bilanDimension === 'label' ? labels[0] : null;
       bilanPerimetre = premier ? 'label:' + premier.id : 'tout';
     }
   }
@@ -2004,6 +1980,7 @@ function ouvrirEditionCategorieLabel(type, objet) {
   const nom = $('champ-edition-nom');
   nom.value = objet.nom;
   nom.maxLength = type === 'categorie' ? 40 : 30;
+  $('option-edition-suivi').hidden = type === 'label';
   $('champ-edition-suivi').checked = objet.suiviEvolution !== false;
   $('selecteur-edition-couleur').replaceChildren(creerSelecteurCouleur(
     editionCategorieLabel.couleur,
@@ -2579,15 +2556,15 @@ async function importerJSON(fichier) {
           if (!label || typeof label !== 'object' || Array.isArray(label) ||
               !texteNonVide(label.id) || !texteNonVide(label.nom) ||
               !optionBoolValide(label, 'archivee') ||
-              !optionBoolValide(label, 'suiviEvolution') ||
               (label.couleur !== undefined && !couleurValide(label.couleur))) return null;
-          return {
+          const valeur = {
             ...label,
             nom: label.nom.trim(),
             couleur: label.couleur || couleurLabelParDefaut(label.nom.trim(), index),
             archivee: label.archivee ?? false,
-            suiviEvolution: label.suiviEvolution ?? true,
           };
+          delete valeur.suiviEvolution;
+          return valeur;
         });
 
     const abonnementsValides = validerCollection(
@@ -3458,7 +3435,7 @@ function demarrer() {
     }
     objet.nom = nom;
     objet.couleur = couleur;
-    objet.suiviEvolution = $('champ-edition-suivi').checked;
+    if (type === 'categorie') objet.suiviEvolution = $('champ-edition-suivi').checked;
     sauvegarder();
     peuplerSelectCategories();
     rendreChips();
@@ -3725,7 +3702,6 @@ function demarrer() {
       id: nouvelId(), nom,
       couleur: couleursCreation.label,
       archivee: false,
-      suiviEvolution: $('champ-suivi-label').checked,
     });
     sauvegarder();
     $('bouton-annuler-label').click();
