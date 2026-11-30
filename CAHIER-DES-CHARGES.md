@@ -1,6 +1,6 @@
 # Cahier des charges — Panier Pesé
 
-_Dernière mise à jour : 2026-11-26_
+_Dernière mise à jour : 2026-12-01_
 
 ## 1. Objectif
 
@@ -30,10 +30,12 @@ les plus utilisées (fenêtre de 2 mois, tri par fréquence).
 ### 3.2 Catégories
 Les catégories de dépenses et de revenus sont séparées. Elles peuvent être
 créées, renommées, archivées et, si inutilisées, supprimées. Les catégories de
-dépenses ont une couleur choisie parmi une palette de douze couleurs, ou
-personnalisée via le mode avancé dans leur écran de modification, qui permet
-aussi de choisir leur présence dans l'évolution. Les groupes ne sont pas affichés. Une
-opération possède une seule catégorie.
+catégories de dépenses ont une couleur choisie parmi une palette de douze couleurs, ou
+personnalisée via le mode avancé dans leur écran de modification. La case
+« Suivie » indique si une catégorie est proposée individuellement dans
+l'évolution ; les catégories non suivies sont regroupées. L'écran de
+paramétrage sépare les catégories suivies et non suivies. Une opération
+possède une seule catégorie.
 
 ### 3.3 Abonnements et projection
 Un abonnement définit un nom, un montant, un type (dépense ou revenu), une
@@ -72,8 +74,8 @@ La validation d'un ticket produit des dépenses agrégées par catégorie
 Dimension transversale aux catégories : ils répondent à « comment c'est fait ?
 » et se cumulent (BIO, Évitable…). Liste FERMÉE mais modifiable comme les
 catégories (ajouter, renommer, archiver — pas de suppression : les tickets y
-référencent), avec le même écran de modification pour la couleur et le suivi
-dans l'évolution. Pose :
+référencent), avec le même écran de modification pour la couleur. Tous les
+labels sont suivis : il n'existe pas de réglage de suivi individuel. Pose :
 - sur le TICKET entier (ça vaut pour tout), ou
 - sur une LIGNE du ticket (ex. le ticket n'est pas évitable, la ligne
   « paquet de chips » l'est), ou
@@ -93,13 +95,14 @@ Supprimer, Retour), comme pour un ticket ; abandonner une modification
 ramène à la fiche.
 
 ### 3.7 Bilan par période
-Quatre modes : mois courant (défaut au_contact de l'écran), un mois précis,
+Quatre modes : mois courant (défaut à l'ouverture de l'écran), un mois précis,
 plage de deux mois, depuis le début. Règles :
 - un mois PRÉCIS est toujours un mois calendaire ;
 - le sélecteur propose toujours le mois courant ;
-- « Depuis le début » commence à la date enregistrée du solde de départ ;
-- les sélecteurs « un mois précis » et « entre deux mois » commencent au mois
-  et à l'année du solde de départ ;
+- « Depuis le début » commence à la date du solde de départ lorsqu'il est
+  verrouillé, sinon à la première opération enregistrée ;
+- les sélecteurs « un mois précis » et « entre deux mois » couvrent tous les
+  mois depuis ce même début ;
 - la préférence Réglages décide ce que désigne « ce mois-ci » : mois
   calendaire (défaut) ou mois glissant (même jour du mois dernier →
   aujourd'hui) ;
@@ -111,13 +114,15 @@ plage de deux mois, depuis le début. Règles :
   sont affichées au-dessus du bilan ;
 - répartition consultable par catégorie ou par label (les montants de labels
   peuvent se cumuler ; les dépenses sans label ne sont pas listées) ;
-- total des revenus, dépenses et solde net réalisés sur la période ; les
+- total des revenus, dépenses et balance réalisés sur la période ; les
   revenus sont répartis selon leurs catégories ;
-- vue de tendance « évolution 6 mois » en courbe, toujours en mois
-  calendaires et ancrée sur aujourd'hui ; filtre possible sur toutes les
-  dépenses, une catégorie ou un label dont le suivi est activé ; les anciens
-  éléments et les nouveaux sont suivis par défaut, y compris les éléments
-  archivés tant que leur suivi n'est pas désactivé ;
+- la répartition des dépenses par catégorie regroupe les catégories non
+  suivies dans une ligne unique afin de conserver 100 % du total ;
+- vue de tendance en courbe sur 3, 6 ou 12 mois, ou depuis le début, toujours
+  en mois calendaires et ancrée sur aujourd'hui ; filtre sur une catégorie
+  suivie, sur le groupe « Catégories non suivies », ou sur un label. Le
+  sélecteur suit l'ordre de la répartition ; les graphiques « depuis le début »
+  n'affichent que les changements d'année dans la légende et pas de points ;
 - graphique distinct de projection du solde sur l'horizon sélectionné.
 
 ### 3.8 Sauvegarde
@@ -130,12 +135,17 @@ datés.
 
 ### 3.9 Navigation et réglages
 L'application s'ouvre par défaut sur un écran d'accueil à deux gros boutons de
-même taille : « Suivre mon budget » (affichant la balance du mois, revenus −
-dépenses) et « Faire mes courses ». Le mode courses propose les onglets Liste
-(ajout d'articles avec quantité libre, suggestions issues des tickets précédents
-et confirmation avant validation d'un achat) et Saisie ticket. Un bouton ⇄ permet de
-passer d'un mode à l'autre. Le mode budget propose les sous-onglets Bilan,
-Projection et Historique, ainsi qu'un bouton dédié vers la saisie ; les
+même taille : « Suivre mon budget » (balance, revenus et dépenses de la période)
+et « Faire mes courses » (nombre restant et aperçu des produits). L'accueil
+affiche une signature et fait tourner plusieurs logos paniers entre les
+chargements. Le mode courses propose une seule liste : ajout d'articles avec
+quantité libre, suggestions issues des tickets précédents, validation puis
+retrait groupé des seuls produits déjà validés. Un bouton ⇄ permet de passer
+d'un mode à l'autre. Le mode budget propose les sous-onglets Bilan,
+Projection et Historique. Les deux modes disposent du bouton « ＋ Saisir » ;
+la saisie masque le changement de mode et revient à l'écran d'origine après
+validation. Une alerte est affichée dans le bilan tant que le solde initial
+n'est pas configuré ; les
 Réglages sont accessibles depuis la roue dentée de l'en-tête. La page
 d'ouverture peut être choisie parmi l'écran d'accueil, Bilan, Projection et
 Historique. Les préférences comprennent
@@ -157,9 +167,9 @@ prévisions et deviennent automatiquement des opérations à leur date.**
 | Catégorie de revenu | id, nom, archivée |
 | Ticket | id, magasin, date, lignes[] {id, libellé, montants (centimes), categorieId?, labels[]}, labels[], source, creeLe |
 | Article de liste de courses | id, libellé, quantité (texte libre), acheté |
-| Label | id, nom, couleur, archivé, suiviEvolution |
+| Label | id, nom, couleur, archivé |
 | Abonnement | id, nom, type, montant (centimes), categorieId, fréquence, prochaineDate, jourMois ou jourFinMois, moisAnnee, archivé |
-| Préférences budgétaires | solde actuel de départ (centimes), horizon (0–12 mois) |
+| Préférences budgétaires | solde actuel de départ (centimes), horizon (1–12 mois) |
 
 Invariants :
 - montants positifs en centimes entiers (jamais de flottant en base) ; le
@@ -233,6 +243,11 @@ verrouillage du solde, horizon de projection, liste de courses et date du dernie
 - 2026-11 : les catégories n'ont plus de groupes visibles ; couleurs des
   catégories et labels réglables via une palette de douze couleurs et un mode
   avancé, et le bilan peut répartir par label.
+- 2026-12 : le bilan distingue les catégories suivies des catégories non
+  suivies et regroupe ces dernières ; les labels sont toujours suivis.
+- 2026-12 : la navigation courses se réduit à la liste ; la saisie via « ＋ »
+  revient à l'écran précédent. L'évolution propose 3, 6, 12 mois ou depuis
+  le début.
 - 2026-11 : montants en centimes, dates en AAAA-MM-JJ, export JSON comme
   format pivot de sauvegarde.
 - 2026-11 : budget global avec catégories de revenus distinctes, solde de

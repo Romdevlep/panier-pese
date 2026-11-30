@@ -1,8 +1,8 @@
 # Panier Pesé
 
-Application web locale pour suivre son budget global — dépenses, revenus
-d’argent et échéances récurrentes — tout en catégorisant les achats ligne par
-ligne depuis les tickets de caisse.
+Application web locale pour suivre son budget global — dépenses, revenus et
+échéances récurrentes — tout en catégorisant les achats ligne par ligne depuis
+les tickets de caisse.
 
 ## Le problème
 
@@ -22,7 +22,8 @@ niveau de détail.
 - 🧾 **Tickets** : chaque saisie est atomique — une ligne dans l'historique,
   un détail consultable (les lignes du ticket) derrière un simple tap
 - 🛒 **Liste de courses** : produits et quantités libres, suggestions issues
-  des tickets précédents et validation d’achat avec confirmation
+  des tickets précédents, validation des articles pris et retrait groupé des
+  seuls articles déjà validés
 - 💶 **Budget global** : saisie des dépenses et des revenus, avec des
   catégories distinctes
 - 🔁 **Récurrents** : échéances hebdomadaires, mensuelles ou annuelles
@@ -37,21 +38,29 @@ niveau de détail.
   mois choisi sur la page Projection
 - 🏅 **Labels** : une dimension transversale aux catégories (BIO, Évitable…),
   posables sur tout le ticket ou sur une ligne — badge plein = label du ticket,
-  badge contour = label présent sur au moins une ligne
+  badge contour = label présent sur au moins une ligne. Tous les labels sont
+  suivis dans le bilan ; l'option « Suivie » existe uniquement pour les
+  catégories
 - 🎨 **Catégories et labels personnalisables** : choix parmi 12 couleurs,
   avec un mode avancé pour choisir une couleur précise dans leur écran de
   modification ; les catégories s'affichent sans groupes
-- 📊 **Bilan** par période : revenus, dépenses et solde net réalisés ; mois
+- 📊 **Bilan** par période : revenus, dépenses et balance réalisés ; mois
   courant (= mois calendaire ou mois glissant, au choix), mois précis, plage
-  de mois, ou depuis la date du solde de départ ; répartition des dépenses par
-  catégorie ou par label (sans ligne « Sans label »), revenus par catégorie, courbe d'évolution
-  sur 6 mois et projection séparée du solde futur ; les catégories et labels
-  proposés dans l'évolution se choisissent dans leur écran de modification
+  de mois, ou depuis le début de l'historique (date du solde initial
+  verrouillé, ou première opération si l'initialisation n'est pas faite) ;
+  le bilan est structuré en deux tuiles Dépenses et Revenus. La répartition des
+  dépenses se fait par catégorie ou par label, avec les catégories non suivies
+  regroupées ; la courbe d'évolution se règle sur 3, 6 ou 12 mois, ou depuis
+  le début
 - 🧭 **Navigation et préférences** : écran d'accueil à deux gros boutons
-  (« Suivre mon budget » avec la balance du mois, « Faire mes courses »),
-  bouton ⇄ pour passer d'un mode à l'autre, onglets Liste et Saisie ticket
-  en mode courses, sous-onglets Bilan, Projection et Historique en mode budget ;
-  bouton Saisir accessible en mode budget et
+  (« Suivre mon budget » avec la balance, les revenus et les dépenses, « Faire
+  mes courses » avec le nombre de produits à acheter et un aperçu de la liste),
+  signature « Achetez mieux. Suivez simplement. » et logo panier rotatif.
+  Le bouton ⇄ passe d'un mode à l'autre. Le mode courses affiche uniquement la
+  liste ; le mode budget propose Bilan, Projection et Historique ;
+  bouton **＋ Saisir** accessible depuis les deux modes. Après validation, la
+  saisie revient automatiquement à l'écran d'origine, et la barre de changement
+  de mode est masquée pendant la saisie. Les
   Réglages via la roue dentée : préférences, dépenses, revenus, sauvegarde et
   zone de danger accessibles directement ; les récurrents sont séparés entre
   dépenses et revenus, et leur type est fixé par le bloc choisi. Les catégories,
@@ -59,7 +68,8 @@ niveau de détail.
   choix de la page d'ouverture (accueil par défaut, ou Bilan, Projection,
   Historique). Le ticket est un écran indépendant : son bouton de retour
   retrouve le parcours d'origine ; abandonner une modification revient à la
-  fiche sans enregistrer
+  fiche sans enregistrer. Une alerte mène vers l'initialisation lorsque le solde
+  de départ n'est pas encore configuré
 - 🔒 **100 % local** : les données ne quittent jamais l'appareil
 - 📥 Export / import JSON complet (opérations, catégories, liste de courses,
   récurrents et réglages budgétaires) et export CSV signé pour Excel
@@ -72,7 +82,7 @@ niveau de détail.
 |---|---|---|
 | A | Mise en place du dépôt + Pages | ✅ |
 | B | Cahier des charges V1 | ✅ |
-| C | Prototype (HTML/CSS/JS) : dépenses, revenus, tickets, abonnements, bilan et projection de solde | ✅ |
+| C | Prototype (HTML/CSS/JS) : courses, dépenses, revenus, tickets simulés, récurrents, bilan et projection du solde | ✅ — relecture de fin en cours |
 | D | Application complète (Vue 3 + Dexie, champ `modifieLe`) | ⏳ |
 | E | Version installable (PWA) + test terrain 4 semaines | ⏳ |
 | V2 | Photo + OCR du ticket, moteur de catégorisation | ⏳ |
@@ -89,8 +99,9 @@ niveau de détail.
 - **Comment tester ?** Ouvrir `index.html` dans un navigateur. Un jeu de test
   reproductible (2 dépenses unitaires, 18 tickets répartis sur 6 mois, revenus
   et récurrents) est disponible dans **Réglages → Zone de danger** ; les salaires
-  fictifs et le récurrent associé sont fixés à 2 000 € par mois. Pour essayer la simulation
-  d'un ticket, aller dans **Saisir** et cliquer sur **Simuler un ticket (V2)**.
+  fictifs et le récurrent associé sont fixés à 2 000 € par mois.   Pour essayer la simulation
+  d'un ticket, ouvrir **＋ Saisir**, rester sur une dépense, puis cliquer sur
+  **Simuler un ticket (V2)**.
   La simulation de ticket concerne les dépenses ; le bouton n’apparaît pas pour
   la saisie des revenus ni pendant la modification d’une opération.
   Pour essayer le budget global, saisir un revenu, régler le solde de départ

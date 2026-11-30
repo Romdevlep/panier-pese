@@ -168,9 +168,9 @@ Décisions à confirmer :
 
 - [ ] Remplacer « Acheter » par « Pris » ou « Marquer comme pris » dans la liste
       de courses, puisqu'aucune dépense n'est créée par cette action.
-- [ ] Mettre `README.md` et `CAHIER-DES-CHARGES.md` en accord avec le fait que les
+- [x] Mettre `README.md` et `CAHIER-DES-CHARGES.md` en accord avec le fait que les
       labels sont désormais toujours suivis.
-- [ ] Vérifier que la notion de « revenus » remplace partout l'ancienne notion
+- [x] Vérifier que la notion de « revenus » remplace partout l'ancienne notion
       de « rentrées ».
 
 ## Tests à conserver pour la phase D
