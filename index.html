@@ -331,14 +331,14 @@
         <button type="button" class="bouton secondaire retour-reglages" data-retour-reglages>← Réglages</button>
         <h2>Catégories</h2>
         <div id="liste-categories"></div>
-        <details>
-          <summary>Ajouter une catégorie</summary>
-          <form id="form-categorie">
-            <label for="champ-nom-categorie">Nom</label>
-            <input id="champ-nom-categorie" type="text" maxlength="40" required>
-            <button type="submit" class="bouton">Ajouter</button>
-          </form>
-        </details>
+        <button id="bouton-ajouter-categorie" type="button" class="bouton secondaire bouton-compact" aria-controls="form-categorie" aria-expanded="false">Ajouter</button>
+        <form id="form-categorie" hidden>
+          <h3>Ajouter une catégorie</h3>
+          <label for="champ-nom-categorie">Nom</label>
+          <input id="champ-nom-categorie" type="text" maxlength="40" required>
+          <button type="submit" class="bouton">Créer la catégorie</button>
+          <button id="bouton-annuler-categorie" type="button" class="bouton secondaire">Annuler</button>
+        </form>
       </div>
     </section>
 
@@ -348,14 +348,14 @@
         <h2>Labels</h2>
         <p class="info">Un trait indépendant de la catégorie (BIO, Évitable…), posé sur tout le ticket ou sur une ligne.</p>
         <div id="liste-labels"></div>
-        <details>
-          <summary>Ajouter un label</summary>
-          <form id="form-label">
-            <label for="champ-nom-label">Nom</label>
-            <input id="champ-nom-label" type="text" maxlength="30" required>
-            <button type="submit" class="bouton">Ajouter</button>
-          </form>
-        </details>
+        <button id="bouton-ajouter-label" type="button" class="bouton secondaire bouton-compact" aria-controls="form-label" aria-expanded="false">Ajouter</button>
+        <form id="form-label" hidden>
+          <h3>Ajouter un label</h3>
+          <label for="champ-nom-label">Nom</label>
+          <input id="champ-nom-label" type="text" maxlength="30" required>
+          <button type="submit" class="bouton">Créer le label</button>
+          <button id="bouton-annuler-label" type="button" class="bouton secondaire">Annuler</button>
+        </form>
       </div>
     </section>
 

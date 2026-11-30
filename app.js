@@ -3290,6 +3290,21 @@ function demarrer() {
     sauvegarder();
     mettreAJourFormulaireSoldeInitial();
   });
+  for (const type of ['categorie', 'label']) {
+    const formulaire = $('form-' + type);
+    const bouton = $('bouton-ajouter-' + type);
+    bouton.addEventListener('click', () => {
+      formulaire.reset();
+      formulaire.hidden = false;
+      bouton.setAttribute('aria-expanded', 'true');
+      $('champ-nom-' + type).focus();
+    });
+    $('bouton-annuler-' + type).addEventListener('click', () => {
+      formulaire.reset();
+      formulaire.hidden = true;
+      bouton.setAttribute('aria-expanded', 'false');
+    });
+  }
   $('form-categorie').addEventListener('submit', (e) => {
     e.preventDefault();
     const nom = $('champ-nom-categorie').value.trim();
@@ -3305,7 +3320,7 @@ function demarrer() {
     });
 
     sauvegarder();
-    $('champ-nom-categorie').value = '';
+    $('bouton-annuler-categorie').click();
     peuplerSelectCategories();
     rendreChips();
     rendreReglages();
@@ -3389,7 +3404,11 @@ function demarrer() {
   $('form-label').addEventListener('submit', (e) => {
     e.preventDefault();
     const nom = $('champ-nom-label').value.trim();
-    if (!nom || labels.concat(categories).some((x) => normaliser(x.nom) === normaliser(nom))) return;
+    if (!nom) return;
+    if (labels.concat(categories).some((x) => normaliser(x.nom) === normaliser(nom))) {
+      alert('Une catégorie ou un label porte déjà ce nom.');
+      return;
+    }
     labels.push({
       id: nouvelId(), nom,
       couleur: PALETTE_LABELS[labels.length % PALETTE_LABELS.length],
@@ -3397,7 +3416,7 @@ function demarrer() {
       suiviEvolution: true,
     });
     sauvegarder();
-    $('champ-nom-label').value = '';
+    $('bouton-annuler-label').click();
     rendreListeLabels();
     montrerToast('Label ajouté ✔');
   });
