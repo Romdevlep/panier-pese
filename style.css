@@ -138,7 +138,7 @@ input:focus, select:focus { outline: 2px solid var(--vert); border-color: var(--
 .option-suivi { display: flex; align-items: center; gap: 8px; margin: 16px 0; color: var(--texte); }
 .option-suivi input { width: auto; margin: 0; }
 .titre-analyse {
-  margin: 0 0 4px; color: var(--texte-secondaire); font-size: 1rem; font-weight: 700;
+  margin: 0 0 6px; color: var(--texte); font-size: 1rem; font-weight: 700;
 }
 .bilan-dimension { padding: 10px 12px; font-size: 0.95rem; }
 .bilan-groupe > h2 {
@@ -146,12 +146,16 @@ input:focus, select:focus { outline: 2px solid var(--vert); border-color: var(--
 }
 .bilan-groupe > .info { margin-bottom: 16px; }
 .bilan-groupe .carte {
-  margin: 18px 0 0; padding: 0;
+  margin: 18px 0 0; padding: 18px 0 0;
   border: 0; border-radius: 0; background: transparent;
 }
 .bilan-groupe .carte > h2 {
-  margin-top: 0; color: var(--texte-secondaire); font-size: 1rem;
+  margin: 0 0 14px; color: var(--texte); font-size: 1rem;
 }
+.bilan-groupe > label,
+.bilan-groupe .carte:first-child { padding-top: 0; }
+.bilan-groupe .carte + .carte { border-top: 1px solid var(--bord); }
+#bilan-revenus > .carte { padding-top: 0; }
 .date-saisie {
   display: flex; align-items: center; position: relative;
   border: 1px solid #cbd2cb; border-radius: 10px; background: var(--carte);
