@@ -27,6 +27,7 @@ const CLE_DATE_SOLDE_INITIAL = 'pp_date_solde_initial';
 const CLE_SOLDE_INITIAL_VERROUILLE = 'pp_solde_initial_verrouille';
 const CLE_HORIZON_PROJECTION = 'pp_horizon_projection';
 const CLE_ANCIEN_REVENU_MOYEN = 'pp_revenu_moyen_test';
+const CLE_PALETTE_SEMANTIQUE = 'pp_palette_semantique_v1';
 const HORIZON_PAR_DEFAUT = 3;
 
 const COULEURS_CHOIX = [
@@ -46,6 +47,24 @@ const COULEURS_CHOIX = [
 const PALETTE_LABELS = COULEURS_CHOIX.map((c) => c.valeur);
 const PALETTE_CATEGORIES = COULEURS_CHOIX.map((c) => c.valeur);
 const LABELS_DEPART = ['Évitable', 'BIO'];
+const COULEURS_LABELS_DEFAUT = {
+  'Évitable': '#c62828',
+  'BIO': '#2e7d32',
+};
+const COULEURS_CATEGORIES_DEFAUT = {
+  'Produits bruts': '#2e7d32',
+  'Ultra-transformés': '#e53935',
+  'Épicerie': '#1565c0',
+  'Restaurant': '#ef6c00',
+  'Fast-food': '#c62828',
+  'Café / bar': '#6d4c41',
+  'Alcool': '#ad1457',
+  'Tabac': '#c62828',
+  'Carburant': '#f9a825',
+  'Transports en commun': '#00838f',
+  'Pharmacie': '#00897b',
+  'Divers': '#3949ab',
+};
 
 // Couleurs historiques conservées pour les anciennes catégories sans couleur.
 const COULEURS_GROUPES = {
@@ -421,6 +440,16 @@ function couleurCategorie(c) {
   return c && c.couleur ? c.couleur : (COULEURS_GROUPES[c && c.groupe] || '#9e9e9e');
 }
 
+function couleurCategorieParDefaut(nom, index) {
+  return COULEURS_CATEGORIES_DEFAUT[nom] ||
+    PALETTE_CATEGORIES[index % PALETTE_CATEGORIES.length];
+}
+
+function couleurLabelParDefaut(nom, index) {
+  return COULEURS_LABELS_DEFAUT[nom] ||
+    PALETTE_LABELS[index % PALETTE_LABELS.length];
+}
+
 function creerSelecteurCouleur(couleurInitiale, onChange, nom, compact = false) {
   let couleur = couleurInitiale || COULEURS_CHOIX[0].valeur;
   const selecteur = document.createElement('div');
@@ -574,11 +603,22 @@ function chargerDepuisStockage() {
   } catch { listeCourses = []; }
   try { labels = JSON.parse(localStorage.getItem(CLE_LABELS)) ?? []; }
   catch { labels = []; }
+  const paletteSemantiqueAppliquee =
+    localStorage.getItem(CLE_PALETTE_SEMANTIQUE) === '1';
+  let paletteMigree = false;
   if (labels.length === 0) {
     labels = LABELS_DEPART.map((nom, i) => ({
-      id: nouvelId(), nom, couleur: PALETTE_LABELS[i % PALETTE_LABELS.length], archivee: false,
+      id: nouvelId(), nom, couleur: couleurLabelParDefaut(nom, i), archivee: false,
     }));
   }
+  labels.forEach((label, i) => {
+    const ancienneCouleur = PALETTE_LABELS[i % PALETTE_LABELS.length];
+    if (!label.couleur ||
+        (!paletteSemantiqueAppliquee && label.couleur === ancienneCouleur)) {
+      label.couleur = couleurLabelParDefaut(label.nom, i);
+      paletteMigree = true;
+    }
+  });
 
   // Premier lancement : on sème les catégories de départ.
   if (categories.length === 0) {
@@ -592,8 +632,18 @@ function chargerDepuisStockage() {
     }));
   }
   categories.forEach((c, i) => {
-    if (!c.couleur) c.couleur = PALETTE_CATEGORIES[i % PALETTE_CATEGORIES.length];
+    const ancienneCouleur = PALETTE_CATEGORIES[i % PALETTE_CATEGORIES.length];
+    if (!c.couleur ||
+        (!paletteSemantiqueAppliquee && c.couleur === ancienneCouleur)) {
+      c.couleur = couleurCategorieParDefaut(c.nom, i);
+      paletteMigree = true;
+    }
   });
+  if (paletteMigree || !paletteSemantiqueAppliquee) {
+    localStorage.setItem(CLE_CATEGORIES, JSON.stringify(categories));
+    localStorage.setItem(CLE_LABELS, JSON.stringify(labels));
+    localStorage.setItem(CLE_PALETTE_SEMANTIQUE, '1');
+  }
 }
 
 function sauvegarder() {
@@ -2296,7 +2346,7 @@ async function importerJSON(fichier) {
           ...categorie,
           nom: categorie.nom.trim(),
           couleur: categorie.couleur ||
-            PALETTE_CATEGORIES[index % PALETTE_CATEGORIES.length],
+            couleurCategorieParDefaut(categorie.nom.trim(), index),
           archivee: categorie.archivee ?? false,
           suiviEvolution: categorie.suiviEvolution ?? true,
         };
@@ -2356,7 +2406,7 @@ async function importerJSON(fichier) {
           return {
             ...label,
             nom: label.nom.trim(),
-            couleur: label.couleur || PALETTE_LABELS[index % PALETTE_LABELS.length],
+            couleur: label.couleur || couleurLabelParDefaut(label.nom.trim(), index),
             archivee: label.archivee ?? false,
             suiviEvolution: label.suiviEvolution ?? true,
           };
