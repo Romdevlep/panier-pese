@@ -715,7 +715,7 @@ function afficherOnglet(nom) {
   if (mode === 'budget') dernierOngletBudget = nom;
   if (mode === 'courses') dernierOngletCourses = nom;
   document.body.dataset.ecran = nom;
-  $('barre-mode').hidden = !mode;
+  $('barre-mode').hidden = nom === 'saisir' || !mode;
   $('titre-mode').textContent = mode === 'budget' ? '📊 Suivre mon budget' : '🛒 Faire mes courses';
   $('bouton-changer-mode').textContent = mode === 'budget' ? '⇄ Courses' : '⇄ Budget';
   $('bouton-changer-mode').dataset.cible = mode === 'budget' ? 'courses' : 'budget';
