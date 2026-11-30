@@ -1434,8 +1434,10 @@ function rendreBilan() {
   const b = bornesBilan();
   $('libelle-periode').textContent = libellePeriode(b);
 
-  const conteneur = $('bilan-contenu');
-  conteneur.innerHTML = '';
+  const conteneurDepenses = $('bilan-depenses');
+  const conteneurRevenus = $('bilan-revenus');
+  conteneurDepenses.innerHTML = '';
+  conteneurRevenus.innerHTML = '';
   const resume = $('bilan-resume');
   resume.replaceChildren();
   $('select-bilan-dimension').value = bilanDimension;
@@ -1465,7 +1467,7 @@ function rendreBilan() {
     message.className = 'vide';
     message.textContent = 'Aucune opération réelle sur cette période.';
     vide.appendChild(message);
-    conteneur.appendChild(vide);
+    conteneurDepenses.appendChild(vide);
   }
 
   if (total > 0 && bilanDimension === 'label') {
@@ -1506,7 +1508,7 @@ function rendreBilan() {
       note.className = 'info';
       note.textContent = 'Un montant peut compter dans plusieurs labels lorsqu’ils sont cumulés.';
       carte.appendChild(note);
-      conteneur.appendChild(carte);
+      conteneurDepenses.appendChild(carte);
     } else {
       const carte = construireCarteBarres('Répartition', []);
       const vide = document.createElement('p');
@@ -1516,7 +1518,7 @@ function rendreBilan() {
       note.className = 'info';
       note.textContent = 'Un montant peut compter dans plusieurs labels lorsqu’ils sont cumulés.';
       carte.append(vide, note);
-      conteneur.appendChild(carte);
+      conteneurDepenses.appendChild(carte);
     }
   } else if (total > 0 && bilanDimension === 'categorie') {
     // — Répartition par catégorie sur la période choisie.
@@ -1551,7 +1553,7 @@ function rendreBilan() {
           Math.round((totalNonSuivi / total) * 100) + '%)',
       });
     }
-    conteneur.appendChild(construireCarteBarres('Répartition', lignes));
+    conteneurDepenses.appendChild(construireCarteBarres('Répartition', lignes));
   }
 
   // — Évolution 6 mois : vue de tendance, toujours en MOIS CALENDARIRES,
@@ -1585,7 +1587,7 @@ function rendreBilan() {
     couleur: m === moisCalendaire ? '#2e7d32' : '#a5c8a7',
     cents: totalMoisEvolution(m),
   }));
-  conteneur.appendChild(construireCarteEvolution(lignesMois));
+  conteneurDepenses.appendChild(construireCarteEvolution(lignesMois));
 
   if (totalRevenus > 0) {
     const parCategorieRevenu = new Map();
@@ -1605,8 +1607,13 @@ function rendreBilan() {
       };
     }).sort((a, x) => x.cents - a.cents);
     if (lignesRevenus.length) {
-      conteneur.appendChild(construireCarteBarres('Répartition des revenus', lignesRevenus));
+      conteneurRevenus.appendChild(construireCarteBarres('Répartition', lignesRevenus));
     }
+  } else {
+    const vide = document.createElement('p');
+    vide.className = 'vide';
+    vide.textContent = 'Aucun revenu sur cette période.';
+    conteneurRevenus.appendChild(vide);
   }
 }
 

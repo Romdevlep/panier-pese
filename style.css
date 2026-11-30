@@ -138,6 +138,17 @@ input:focus, select:focus { outline: 2px solid var(--vert); border-color: var(--
   margin: 0; color: var(--texte); font-size: 1.05rem; font-weight: 700;
 }
 .bilan-dimension { padding: 10px 12px; font-size: 0.95rem; }
+.bilan-groupe > h2 {
+  margin-bottom: 14px; font-size: 1.2rem;
+}
+.bilan-groupe > .info { margin-bottom: 16px; }
+.bilan-groupe .carte {
+  margin: 18px 0 0; padding: 0;
+  border: 0; border-radius: 0; background: transparent;
+}
+.bilan-groupe .carte > h2 {
+  margin-top: 0; color: var(--texte-secondaire); font-size: 1rem;
+}
 .date-saisie {
   display: flex; align-items: center; position: relative;
   border: 1px solid #cbd2cb; border-radius: 10px; background: var(--carte);

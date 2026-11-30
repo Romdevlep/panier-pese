@@ -178,15 +178,22 @@
         <div id="bilan-resume" class="bilan-resume"></div>
       </div>
 
-      <div class="carte">
-        <h2><label for="select-bilan-dimension" class="titre-analyse">Analyser par</label></h2>
-        <select id="select-bilan-dimension" class="bilan-dimension">
-          <option value="categorie">Catégorie</option>
-          <option value="label">Label</option>
-        </select>
-        <p class="info">Ce choix s’applique à la répartition et à l’évolution ci-dessous.</p>
+      <div id="bilan-contenu">
+        <section class="carte bilan-groupe">
+          <h2>Dépenses</h2>
+          <label for="select-bilan-dimension" class="titre-analyse">Analyser par</label>
+          <select id="select-bilan-dimension" class="bilan-dimension">
+            <option value="categorie">Catégorie</option>
+            <option value="label">Label</option>
+          </select>
+          <p class="info">Ce choix s’applique à la répartition et à l’évolution ci-dessous.</p>
+          <div id="bilan-depenses"></div>
+        </section>
+        <section class="carte bilan-groupe">
+          <h2>Revenus</h2>
+          <div id="bilan-revenus"></div>
+        </section>
       </div>
-      <div id="bilan-contenu"></div>
     </section>
 
     <section id="onglet-projection" hidden>
@@ -466,6 +473,6 @@
 
   </main>
 
-  <script src="app.js?v=6affb2ecacb8"></script>
+  <script src="app.js?v=cbfb5238f0da"></script>
 </body>
 </html>
