@@ -96,6 +96,7 @@ body[data-ecran="accueil"] header h1 { visibility: hidden; }
 .gros-titre { font-size: 1.3rem; font-weight: 700; }
 .gros-detail { font-size: 0.9rem; opacity: 0.8; }
 .gros-solde { font-size: 2.2rem; font-weight: 800; }
+.gros-solde-courses { font-size: 1.55rem; line-height: 1.15; }
 .gros-solde.positif { color: var(--vert); }
 .gros-solde.negatif { color: var(--rouge); }
 

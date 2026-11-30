@@ -852,6 +852,19 @@ function rendreAccueil() {
   solde.classList.toggle('negatif', balance < 0);
   $('accueil-budget-calcul').textContent =
     formaterEuros(revenusMois) + ' entrées − ' + formaterEuros(depensesMois) + ' sorties';
+
+  const aAcheter = listeCourses.filter((produit) => !produit.achete);
+  const achetes = listeCourses.length - aAcheter.length;
+  $('accueil-courses-compte').textContent = aAcheter.length === 0
+    ? 'Liste à jour'
+    : aAcheter.length + ' produit' + (aAcheter.length > 1 ? 's à acheter' : ' à acheter');
+  const apercu = aAcheter.slice(0, 3).map((produit) => produit.libelle).join(', ');
+  $('accueil-courses-apercu').textContent = aAcheter.length
+    ? apercu + (aAcheter.length > 3 ? '…' : '')
+    : 'Aucun produit à prévoir';
+  $('accueil-courses-achetes').textContent = achetes > 0
+    ? achetes + ' produit' + (achetes > 1 ? 's déjà achetés' : ' déjà acheté') + ' à retirer'
+    : '';
 }
 
 /* ---------- 7. ONGLET SAISIR ---------- */
