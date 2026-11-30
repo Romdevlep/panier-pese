@@ -232,6 +232,10 @@ input:focus, select:focus { outline: 2px solid var(--vert); border-color: var(--
 }
 .course-achetee .course-validation { border-color: var(--bord); color: var(--texte-secondaire); }
 .bouton-vider-courses { margin-top: 18px; }
+.bouton-vider-courses:disabled {
+  cursor: not-allowed; opacity: 0.5;
+  background: transparent; color: var(--texte-secondaire); border-color: #cbd2cb;
+}
 
 /* ---------- Bilan (barres en CSS pur, sans lib de graphiques) ---------- */
 .bilan-ligne { margin: 10px 0; }

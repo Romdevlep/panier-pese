@@ -782,6 +782,7 @@ function rendreListeCourses() {
   }
 
   const restants = listeCourses.filter((produit) => !produit.achete).length;
+  const achetes = listeCourses.length - restants;
   const titre = document.createElement('h2');
   titre.className = 'titre-liste-courses';
   titre.textContent = 'À acheter (' + restants + ')';
@@ -826,16 +827,14 @@ function rendreListeCourses() {
   const vider = document.createElement('button');
   vider.type = 'button';
   vider.className = 'bouton danger bouton-vider-courses';
-  vider.textContent = 'Vider la liste';
+  vider.textContent = 'Retirer les produits achetés';
+  vider.disabled = achetes === 0;
   vider.addEventListener('click', () => {
-    const avertissement = restants > 0
-      ? 'La liste contient encore ' + restants + ' produit(s) à acheter. Vider toute la liste ?'
-      : 'Vider tous les produits achetés de la liste ?';
-    if (!confirm(avertissement)) return;
-    listeCourses = [];
+    if (!confirm('Retirer ' + achetes + ' produit(s) acheté(s) de la liste ?')) return;
+    listeCourses = listeCourses.filter((produit) => !produit.achete);
     sauvegarder();
     rendreListeCourses();
-    montrerToast('Liste de courses vidée');
+    montrerToast(achetes + ' produit(s) acheté(s) retiré(s) ✔');
   });
   conteneur.appendChild(vider);
 }
