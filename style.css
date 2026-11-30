@@ -126,7 +126,10 @@ input, select {
 input:focus, select:focus { outline: 2px solid var(--vert); border-color: var(--vert); }
 .option-suivi { display: flex; align-items: center; gap: 8px; margin: 16px 0; color: var(--texte); }
 .option-suivi input { width: auto; margin: 0; }
-.bilan-dimension { font-size: 1.05rem; font-weight: 700; }
+.titre-analyse {
+  margin: 0; color: var(--texte); font-size: 1.05rem; font-weight: 700;
+}
+.bilan-dimension { padding: 10px 12px; font-size: 0.95rem; }
 .date-saisie {
   display: flex; align-items: center; position: relative;
   border: 1px solid #cbd2cb; border-radius: 10px; background: var(--carte);

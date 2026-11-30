@@ -711,7 +711,7 @@ function afficherOnglet(nom) {
   $('bouton-changer-mode').textContent = mode === 'budget' ? '⇄ Courses' : '⇄ Budget';
   $('bouton-changer-mode').dataset.cible = mode === 'budget' ? 'courses' : 'budget';
   document.querySelector('nav').hidden = mode !== 'budget';
-  $('total-mois').hidden = mode !== 'budget';
+  $('total-mois').hidden = true;
   const reglagesOuverts = ONGLET_REGLAGES.has(nom);
   const boutonReglages = $('bouton-reglages');
   boutonReglages.hidden = nom === 'accueil';
@@ -1464,17 +1464,23 @@ function rendreBilan() {
       complement: formaterEuros(valeur.cents) + ' (' + Math.round((valeur.cents / total) * 100) + '%)',
     })).sort((a, x) => x.cents - a.cents);
     if (lignesLabels.length) {
-      conteneur.appendChild(construireCarteBarres('Répartition par label', lignesLabels));
+      const carte = construireCarteBarres('Répartition', lignesLabels);
+      const note = document.createElement('p');
+      note.className = 'info';
+      note.textContent = 'Un montant peut compter dans plusieurs labels lorsqu’ils sont cumulés.';
+      carte.appendChild(note);
+      conteneur.appendChild(carte);
     } else {
+      const carte = construireCarteBarres('Répartition', []);
       const vide = document.createElement('p');
       vide.className = 'vide';
       vide.textContent = 'Aucun label sur cette période.';
-      conteneur.appendChild(vide);
+      const note = document.createElement('p');
+      note.className = 'info';
+      note.textContent = 'Un montant peut compter dans plusieurs labels lorsqu’ils sont cumulés.';
+      carte.append(vide, note);
+      conteneur.appendChild(carte);
     }
-    const note = document.createElement('p');
-    note.className = 'info';
-    note.textContent = 'Un montant peut compter dans plusieurs labels lorsqu’ils sont cumulés.';
-    conteneur.appendChild(note);
   } else if (total > 0 && bilanDimension === 'categorie') {
     // — Répartition par catégorie sur la période choisie.
     const parCategorie = new Map();
@@ -1494,7 +1500,7 @@ function rendreBilan() {
         };
       })
       .sort((a, x) => x.cents - a.cents);
-    conteneur.appendChild(construireCarteBarres('Répartition par catégorie', lignes));
+    conteneur.appendChild(construireCarteBarres('Répartition', lignes));
   }
 
   // — Évolution 6 mois : vue de tendance, toujours en MOIS CALENDARIRES,

@@ -16,7 +16,7 @@
               aria-label="Ouvrir les réglages" aria-controls="onglet-reglages"
               aria-expanded="false" title="Réglages">⚙️</button>
     </div>
-    <p id="total-mois" class="total-mois"></p>
+    <p id="total-mois" class="total-mois" hidden></p>
   </header>
 
   <!-- Mode courant (Courses / Budget) et passage à l'autre mode -->
@@ -170,7 +170,7 @@
       </div>
 
       <div class="carte">
-        <label for="select-bilan-dimension">Analyser par</label>
+        <h2><label for="select-bilan-dimension" class="titre-analyse">Analyser par</label></h2>
         <select id="select-bilan-dimension" class="bilan-dimension">
           <option value="categorie">Catégorie</option>
           <option value="label">Label</option>
