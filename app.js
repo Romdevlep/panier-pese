@@ -664,6 +664,7 @@ function afficherOnglet(nom) {
   $('total-mois').hidden = mode !== 'budget';
   const reglagesOuverts = ONGLET_REGLAGES.has(nom);
   const boutonReglages = $('bouton-reglages');
+  boutonReglages.hidden = nom === 'accueil';
   boutonReglages.setAttribute('aria-expanded', String(reglagesOuverts));
   boutonReglages.setAttribute('aria-label',
     reglagesOuverts ? 'Fermer les réglages' : 'Ouvrir les réglages');
