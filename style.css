@@ -75,7 +75,10 @@ body[data-ecran="accueil"] header h1 { visibility: hidden; }
   min-height: calc(100dvh - 120px);
 }
 .accueil-logo { text-align: center; padding: 8px 0 0; }
-.accueil-icone { font-size: 4rem; line-height: 1; }
+.accueil-icone {
+  display: block; width: 96px; height: 96px; margin: 0 auto;
+  object-fit: contain; border-radius: 20px;
+}
 .accueil-nom { margin: 8px 0 0; font-size: 1.6rem; font-weight: 800; color: var(--vert); }
 .gros-bouton {
   flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 6px;

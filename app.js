@@ -28,7 +28,14 @@ const CLE_SOLDE_INITIAL_VERROUILLE = 'pp_solde_initial_verrouille';
 const CLE_HORIZON_PROJECTION = 'pp_horizon_projection';
 const CLE_ANCIEN_REVENU_MOYEN = 'pp_revenu_moyen_test';
 const CLE_PALETTE_SEMANTIQUE = 'pp_palette_semantique_v1';
+const CLE_ROTATION_LOGO = 'pp_rotation_logo';
 const HORIZON_PAR_DEFAUT = 3;
+const LOGOS_ACCUEIL = [
+  { fichier: 'assets/panier-legumes.png', description: 'Panier de légumes' },
+  { fichier: 'assets/panier-fruits.png', description: 'Panier de fruits' },
+  { fichier: 'assets/panier-boulangerie.png', description: 'Panier de boulangerie' },
+  { fichier: 'assets/panier-epicerie.png', description: 'Panier d’épicerie' },
+];
 
 const COULEURS_CHOIX = [
   { nom: 'Vert', valeur: '#2e7d32' },
@@ -3209,6 +3216,14 @@ function rafraichirTout() {
 }
 
 function demarrer() {
+  const rotationEnregistree = Number(localStorage.getItem(CLE_ROTATION_LOGO));
+  const rotation = Number.isSafeInteger(rotationEnregistree) && rotationEnregistree >= 0
+    ? rotationEnregistree : 0;
+  const logo = LOGOS_ACCUEIL[rotation % LOGOS_ACCUEIL.length];
+  $('logo-accueil').src = logo.fichier;
+  $('logo-accueil').alt = logo.description;
+  localStorage.setItem(CLE_ROTATION_LOGO, String(rotation + 1));
+
   const champsCalendrier = [
     {
       champ: 'champ-date', calendrier: 'calendrier-date',
