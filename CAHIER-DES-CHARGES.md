@@ -129,7 +129,9 @@ datés.
 ### 3.9 Navigation et réglages
 L'application s'ouvre par défaut sur un écran d'accueil à deux gros boutons de
 même taille : « Suivre mon budget » (affichant la balance du mois, entrées −
-sorties) et « Faire mes courses » (saisie de ticket). Un bouton ⇄ permet de
+sorties) et « Faire mes courses ». Le mode courses propose les onglets Liste
+(ajout d'articles avec quantité libre, suggestions issues des tickets précédents
+et confirmation avant validation d'un achat) et Saisie ticket. Un bouton ⇄ permet de
 passer d'un mode à l'autre. Le mode budget propose les sous-onglets Bilan,
 Projection et Historique, ainsi qu'un bouton dédié vers la saisie ; les
 Réglages sont accessibles depuis la roue dentée de l'en-tête. La page
@@ -152,6 +154,7 @@ prévisions et ne deviennent des opérations qu'après confirmation.**
 | Catégorie de dépense | id, nom, couleur, archivée, suiviEvolution |
 | Catégorie de revenu | id, nom, archivée |
 | Ticket | id, magasin, date, lignes[] {id, libellé, montants (centimes), categorieId?, labels[]}, labels[], source, creeLe |
+| Article de liste de courses | id, libellé, quantité (texte libre), acheté |
 | Label | id, nom, couleur, archivé, suiviEvolution |
 | Abonnement | id, nom, type, montant (centimes), categorieId, fréquence, prochaineDate, jourMois, moisAnnee, archivé |
 | Préférences budgétaires | solde actuel de départ (centimes), horizon (0–12 mois) |
@@ -172,7 +175,7 @@ Invariants :
 
 Clés isolées : préférence de mois, page d'accueil, aide ticket déjà affichée,
 revenus, catégories de revenus, abonnements, solde de départ et sa date,
-verrouillage du solde, horizon de projection et date du dernier export.
+verrouillage du solde, horizon de projection, liste de courses et date du dernier export.
 
 ## 5. Non-objectifs V1 (écrits noir sur blanc)
 
