@@ -1336,15 +1336,17 @@ function construireCarteEvolution(lignes) {
   path.setAttribute('stroke-linecap', 'round');
   path.setAttribute('stroke-linejoin', 'round');
   svg.appendChild(path);
-  points.forEach((p, i) => {
-    const cercle = document.createElementNS(svg.namespaceURI, 'circle');
-    cercle.setAttribute('cx', p.x);
-    cercle.setAttribute('cy', p.y);
-    cercle.setAttribute('r', '4');
-    cercle.setAttribute('fill', bilanPerimetre === 'tout'
-      ? lignes[i].couleur || '#2e7d32' : couleurPerimetre);
-    svg.appendChild(cercle);
-  });
+  if (bilanEvolutionDuree !== 'tout') {
+    points.forEach((p, i) => {
+      const cercle = document.createElementNS(svg.namespaceURI, 'circle');
+      cercle.setAttribute('cx', p.x);
+      cercle.setAttribute('cy', p.y);
+      cercle.setAttribute('r', '4');
+      cercle.setAttribute('fill', bilanPerimetre === 'tout'
+        ? lignes[i].couleur || '#2e7d32' : couleurPerimetre);
+      svg.appendChild(cercle);
+    });
+  }
   carte.appendChild(svg);
   const labelsMois = document.createElement('div');
   labelsMois.className = 'evolution-mois';
@@ -1352,7 +1354,17 @@ function construireCarteEvolution(lignes) {
     'repeat(' + lignes.length + ', minmax(0, 1fr))';
   lignes.forEach((l) => {
     const item = document.createElement('span');
-    item.textContent = l.libelle;
+    item.className = 'evolution-legende-item';
+    if (l.afficherLegende !== false) {
+      const mois = document.createElement('span');
+      mois.textContent = l.libelle;
+      item.appendChild(mois);
+      if (l.annee) {
+        const annee = document.createElement('small');
+        annee.textContent = l.annee;
+        item.appendChild(annee);
+      }
+    }
     labelsMois.appendChild(item);
   });
   carte.appendChild(labelsMois);
@@ -1360,12 +1372,14 @@ function construireCarteEvolution(lignes) {
   montants.className = 'evolution-montants';
   montants.style.gridTemplateColumns =
     'repeat(' + lignes.length + ', minmax(0, 1fr))';
-  lignes.forEach((l) => {
-    const item = document.createElement('span');
-    item.textContent = formaterEuros(l.cents);
-    montants.appendChild(item);
-  });
-  carte.appendChild(montants);
+  if (bilanEvolutionDuree !== 'tout') {
+    lignes.forEach((l) => {
+      const item = document.createElement('span');
+      item.textContent = formaterEuros(l.cents);
+      montants.appendChild(item);
+    });
+    carte.appendChild(montants);
+  }
   return carte;
 }
 
@@ -1608,12 +1622,22 @@ function rendreBilan() {
     const d = new Date(aujourdhui.getFullYear(), aujourdhui.getMonth() - i, 1);
     moisEvolution.push(dateLocale(d).slice(0, 7));
   }
-  const lignesMois = moisEvolution.map((m) => ({
-    libelle: new Date(m + '-01T12:00:00')
-      .toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }),
-    couleur: m === moisCalendaire ? '#2e7d32' : '#a5c8a7',
-    cents: totalMoisEvolution(m),
-  }));
+  const anneeCourante = aujourdhui.getFullYear();
+  const lignesMois = moisEvolution.map((m) => {
+    const date = new Date(m + '-01T12:00:00');
+    const moisNumero = Number(m.slice(5, 7));
+    const annee = date.getFullYear();
+    const afficherDepuisDebut = bilanEvolutionDuree === 'tout' && moisNumero === 1;
+    return {
+      libelle: afficherDepuisDebut
+        ? 'janv.'
+        : date.toLocaleDateString('fr-FR', { month: 'short' }),
+      annee: annee !== anneeCourante || afficherDepuisDebut ? String(annee) : '',
+      afficherLegende: bilanEvolutionDuree !== 'tout' || afficherDepuisDebut,
+      couleur: m === moisCalendaire ? '#2e7d32' : '#a5c8a7',
+      cents: totalMoisEvolution(m),
+    };
+  });
   conteneurDepenses.appendChild(construireCarteEvolution(lignesMois));
 
   if (totalRevenus > 0) {

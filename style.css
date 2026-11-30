@@ -399,6 +399,9 @@ input:focus, select:focus { outline: 2px solid var(--vert); border-color: var(--
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 2px; text-align: center; font-size: 0.68rem; color: var(--texte-secondaire);
 }
+.evolution-legende-item { min-height: 2.4em; }
+.evolution-legende-item > span, .evolution-legende-item > small { display: block; }
+.evolution-legende-item > small { font-size: 0.62rem; }
 .evolution-montants { margin-top: 4px; font-size: 0.65rem; }
 .carte > svg, .carte > div > svg {
   display: block; width: 100%; height: auto; margin: 8px 0 2px;
