@@ -1,0 +1,197 @@
+# Todo-list de fin de prototypage
+
+Dernière relecture : 1er décembre 2026.
+
+## Verdict
+
+Le prototype est cohérent visuellement et les principaux parcours fonctionnent.
+Avant de considérer l’étape C comme terminée, il reste des points à sécuriser
+autour de la persistance, des montants, des imports/exports et des données de
+test.
+
+## Priorité haute
+
+### Persistance
+
+- [ ] Remplacer les écritures `localStorage` successives par un stockage atomique.
+- [ ] Gérer les erreurs de quota ou d'écriture sans laisser des données
+      partiellement enregistrées.
+- [ ] Conserver une sauvegarde précédente ou afficher clairement l'échec.
+- [ ] Prévoir une enveloppe de données versionnée pour les migrations.
+- [ ] Valider la forme des données chargées, pas seulement la syntaxe JSON.
+
+Point concerné : `sauvegarder()` et `chargerDepuisStockage()` dans `app.js`.
+
+### Montants
+
+- [ ] Exiger un montant strictement positif.
+- [ ] Centraliser la conversion en centimes entiers.
+- [ ] Refuser les valeurs trop grandes et les nombres non sûrs.
+- [ ] Appliquer la même validation aux dépenses, revenus, récurrents, solde
+      initial et imports.
+- [ ] Ajouter des tests sur les montants limites et les décimales.
+
+Point concerné : `parseMontant()` dans `app.js`.
+
+### Export CSV
+
+- [ ] Échapper correctement les guillemets et retours à la ligne.
+- [ ] Échapper les séparateurs présents dans toutes les colonnes.
+- [ ] Protéger les cellules contre les formules Excel commençant par
+      `=`, `+`, `-`, `@` ou une tabulation.
+- [ ] Tester un round-trip avec accents, point-virgules, guillemets et notes
+      multilignes.
+
+Point concerné : `exporterCSV()` dans `app.js`.
+
+## Priorité importante
+
+### Données simulées et données de test
+
+- [ ] Ne plus marquer automatiquement un ticket simulé manuellement avec
+      `source: 'test'`.
+- [ ] Distinguer « simulation », « donnée de démonstration » et « vraie donnée ».
+- [ ] Éviter qu'un ticket créé par l'utilisateur soit supprimé par « Retirer les
+      données de test ».
+
+Point concerné : `validerTicketSimule()` dans `app.js`.
+
+### Import JSON
+
+- [ ] Valider les références entre dépenses, tickets, catégories et labels.
+- [ ] Vérifier que le total d'un ticket correspond à ses lignes catégorisées.
+- [ ] Détecter les tickets sans dépenses associées et les dépenses orphelines.
+- [ ] Produire un rapport clair des éléments rejetés ou incohérents.
+- [ ] Garantir un round-trip fidèle : export, effacement, import.
+
+Point concerné : `importerJSON()` dans `app.js`.
+
+### Tickets
+
+- [ ] Afficher la date et le montant total dans la fiche ticket.
+- [ ] Afficher le total catégorisé et le total non catégorisé.
+- [ ] Permettre de modifier le magasin et la date d'un ticket.
+- [ ] Permettre plusieurs photos rapprochées à l'avenir.
+- [ ] Détecter les lignes qui se chevauchent entre deux photos.
+- [ ] Ne pas supprimer automatiquement les doublons ambigus.
+
+Points concernés : `ouvrirFicheTicket()`, `rendreSimulation()` et
+`validerTicketSimule()` dans `app.js`.
+
+### Historique
+
+- [ ] Rechercher également dans les lignes des tickets.
+- [ ] Inclure les catégories, labels et notes dans cette recherche.
+- [ ] Ajouter une indication « À venir » aux tickets futurs.
+
+Point concerné : `rendreHistorique()` dans `app.js`.
+
+### Évolution et répartition
+
+- [ ] Décider définitivement si le filtre des catégories non suivies doit
+      concerner uniquement l'évolution ou également la répartition.
+- [ ] Conserver une définition unique, documentée, de l'option « Catégories non
+      suivies ».
+- [ ] Vérifier que le choix d'une période n'altère pas les options d'évolution
+      disponibles.
+- [ ] Documenter les comportements attendus pour les catégories archivées.
+
+## Nettoyage du code
+
+- [ ] Supprimer ou remplacer la fonction `montrerToast()` devenue volontairement
+      inactive.
+- [ ] Supprimer les appels inutiles laissés depuis l'ancien système de toasts.
+- [ ] Revoir les noms de variables mélangeant `solde`, `balance`, `revenu` et
+      `rentrée`.
+- [ ] Garder le terme `abonnement` uniquement dans le modèle interne si
+      l'interface continue d'afficher « Récurrent ».
+- [ ] Vérifier que les constantes et textes liés aux tests sont clairement
+      isolés du fonctionnement utilisateur.
+
+## Accessibilité
+
+- [ ] Remplacer les `div` cliquables par de vrais boutons ou les rendre
+      actionnables au clavier.
+- [ ] Permettre Enter et Espace sur les lignes interactives.
+- [ ] Ajouter des libellés accessibles à toutes les actions représentées par une
+      icône.
+- [ ] Exposer les états actifs avec `aria-pressed` ou `aria-selected`.
+- [ ] Déplacer le focus vers le titre ou la première action après navigation.
+- [ ] Vérifier les contrastes de couleurs des catégories et labels.
+- [ ] Augmenter les petites zones tactiles vers 44 × 44 px.
+- [ ] Ajouter la prise en charge de `prefers-reduced-motion`.
+- [ ] Vérifier la lisibilité des graphiques sur les longues périodes.
+
+## Harmonisation du vocabulaire
+
+Termes retenus :
+
+- **Revenus** : argent reçu.
+- **Dépenses** : argent dépensé.
+- **Balance** : revenus moins dépenses sur une période.
+- **Solde** : montant cumulé disponible à une date donnée.
+- **Récurrent** : libellé utilisateur pour un abonnement.
+- **Suivie** : catégorie proposée dans l'évolution.
+
+Décisions à confirmer :
+
+- [ ] Remplacer « Acheter » par « Pris » ou « Marquer comme pris » dans la liste
+      de courses, puisqu'aucune dépense n'est créée par cette action.
+- [ ] Mettre `README.md` et `CAHIER-DES-CHARGES.md` en accord avec le fait que les
+      labels sont désormais toujours suivis.
+- [ ] Vérifier que la notion de « revenus » remplace partout l'ancienne notion
+      de « rentrées ».
+
+## Tests à conserver pour la phase D
+
+- [ ] Montants positifs, décimales, centimes et entiers sûrs.
+- [ ] Dates locales, fin de mois, 29 février, changement d'année.
+- [ ] Bilan calendaire, glissant et plage personnalisée.
+- [ ] Plage inversée normalisée automatiquement.
+- [ ] « Depuis le début » avec et sans solde initial verrouillé.
+- [ ] Opération future exclue du réalisé et incluse une seule fois en projection.
+- [ ] Récurrent rattrapé une seule fois et règles mensuelles/hebdomadaires.
+- [ ] Modification et suppression de ticket sans doublon ni dépense orpheline.
+- [ ] Catégorie désactivée regroupée dans « Catégories non suivies ».
+- [ ] Label toujours suivi.
+- [ ] Export/import JSON à l'identique.
+- [ ] CSV avec caractères spéciaux et protection contre les formules.
+- [ ] Import corrompu, incomplet ou contenant des références invalides.
+- [ ] Navigation : saisie, abandon, retour à l'écran précédent.
+- [ ] Parcours clavier complet.
+
+## Préparation de la phase D
+
+- [ ] Centraliser le schéma des données et ses migrations.
+- [ ] Séparer les calculs purs du rendu DOM pour les rendre facilement testables.
+- [ ] Passer à IndexedDB/Dexie avec transactions.
+- [ ] Modéliser clairement les invariants entre ticket, lignes et dépenses.
+- [ ] Ajouter une convention de versionnement des sauvegardes.
+- [ ] Prévoir la gestion des imports interrompus et des fichiers volumineux.
+- [ ] Prévoir la conservation d'une sauvegarde antérieure avant toute migration.
+- [ ] Éviter de mélanger provenance technique, données de test et données simulées.
+
+## Zones à commenter pour apprendre le code
+
+Ces fonctions méritent des commentaires pédagogiques détaillés :
+
+1. `chargerDepuisStockage()` : chargement, validation et migration.
+2. `sauvegarder()` : persistance et atomicité.
+3. `soldeActuel()` : calcul du solde depuis une date de référence.
+4. `bornesBilan()` : définition des périodes.
+5. `totalMoisEvolution()` : logique d'agrégation par catégorie ou label.
+6. `validerTicketSimule()` : transformation d'un ticket détaillé en dépenses.
+7. `enregistrerEcheancesArrivees()` : rattrapage idempotent des récurrents.
+8. `construireCarteProjection()` : frontière entre réalisé et prévisionnel.
+9. `importerJSON()` : validation structurelle puis référentielle.
+10. `afficherOnglet()` : navigation et écran d'origine.
+11. `retourTicket()` : retour depuis consultation ou modification.
+12. `annulerModificationOperation()` : annulation sans altérer les données.
+
+## État de la dernière vérification
+
+- Aucun fichier n'avait été modifié lors de la relecture initiale.
+- Le hash d'`app.js` était cohérent avec la version chargée par `index.html`.
+- Aucun diagnostic HTML, JavaScript ou CSS n'était remonté par l'éditeur.
+- Node.js n'était pas disponible dans l'environnement utilisé : les tests n'ont
+  pas pu être exécutés et devront être relancés avant la clôture de l'étape C.
