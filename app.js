@@ -905,6 +905,11 @@ function terminerEdition(avecFocus) {
   if (avecFocus) $('champ-montant').focus();
 }
 
+function annulerModificationOperation() {
+  terminerEdition(false);
+  afficherOnglet('historique');
+}
+
 function modifierOperation(id, type) {
   const collection = type === 'revenu' ? revenus : depenses;
   const operation = collection.find((x) => x.id === id);
@@ -3252,7 +3257,7 @@ function demarrer() {
   $('select-type-operation').addEventListener('change', function () {
     mettreAJourFormulaireType(this.value);
   });
-  $('bouton-annuler').addEventListener('click', () => terminerEdition(true));
+  $('bouton-annuler').addEventListener('click', annulerModificationOperation);
 
   // — Historique : la recherche refiltre à chaque frappe.
   $('champ-recherche').addEventListener('input', rendreHistorique);

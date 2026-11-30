@@ -50,3 +50,30 @@ test('abandonne les modifications vers la fiche originale puis revient à l’hi
   exec('retourTicket()');
   assert.equal(exec('document.body.dataset.ecran'), 'historique');
 });
+
+test('abandonne une modification de dépense ou revenu et revient à l’historique', () => {
+  const exec = application();
+  exec(`const champs = {};
+    document.getElementById = (id) => champs[id] ||= {};
+    mettreAJourFormulaireType = () => {};`);
+  for (const type of ['depense', 'revenu']) {
+    exec(`document.body.dataset.ecran = 'historique';
+      ${type === 'depense' ? 'depenses' : 'revenus'} = [{
+        id:'operation', montant:1234, date:'2026-03-10',
+        categorieId:'c', note:'Initiale', labels:['a']
+      }];
+      modifierOperation('operation', '${type}');
+      champs['champ-montant'].value = '99';
+      champs['champ-note'].value = 'Modification';
+      labelsOperation.push('b');
+      annulerModificationOperation();`);
+    assert.equal(exec('document.body.dataset.ecran'), 'historique');
+    assert.equal(exec('editionEnCours'), null);
+    assert.equal(exec("champs['bouton-annuler'].hidden"), true);
+    assert.equal(exec("champs['champ-montant'].value"), '');
+    assert.equal(exec("champs['select-type-operation'].disabled"), false);
+    assert.equal(exec(`${type === 'depense' ? 'depenses' : 'revenus'}[0].montant`), 1234);
+    assert.equal(exec(`${type === 'depense' ? 'depenses' : 'revenus'}[0].note`), 'Initiale');
+    assert.equal(exec(`${type === 'depense' ? 'depenses' : 'revenus'}[0].labels.join(',')`), 'a');
+  }
+});
