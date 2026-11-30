@@ -2105,7 +2105,19 @@ function rendreListeLabels() {
 function rendreReglages() {
   const conteneur = $('liste-categories');
   conteneur.innerHTML = '';
-  for (const c of categories) conteneur.appendChild(construireLigneCategorie(c));
+  for (const groupe of [
+    { titre: 'Suivies', categories: categories.filter((c) => c.suiviEvolution !== false) },
+    { titre: 'Non suivies', categories: categories.filter((c) => c.suiviEvolution === false) },
+  ]) {
+    if (!groupe.categories.length) continue;
+    const titre = document.createElement('h3');
+    titre.className = 'titre-groupe-categories';
+    titre.textContent = groupe.titre;
+    conteneur.appendChild(titre);
+    for (const categorie of groupe.categories) {
+      conteneur.appendChild(construireLigneCategorie(categorie));
+    }
+  }
   remplirCategoriesAbonnement(typeAbonnementEnCours);
   rendreCategoriesRevenus();
   rendreAbonnements();

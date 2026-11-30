@@ -287,6 +287,10 @@ input:focus, select:focus { outline: 2px solid var(--vert); border-color: var(--
 }
 .categorie-ligne .point { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
 .categorie-ligne .boutons { margin-left: auto; display: flex; }
+.titre-groupe-categories {
+  margin: 18px 0 4px; font-size: 0.9rem; color: var(--texte-secondaire);
+}
+.titre-groupe-categories:first-child { margin-top: 4px; }
 .selecteur-couleur { position: relative; }
 .selecteur-couleur-form { margin: 6px 0 10px; }
 .couleur-actuelle {
