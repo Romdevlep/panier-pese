@@ -393,11 +393,21 @@ function categoriesActives(type) {
   return (type === 'revenu' ? categoriesRevenus : categories).filter((c) => !c.archivee);
 }
 
-// Tous les mois du solde de départ au mois courant (celui-ci toujours inclus).
+function dateDebutHistorique() {
+  if (soldeInitialVerrouille) return dateSoldeInitial;
+  const dates = [
+    ...depenses.map((depense) => depense.date),
+    ...revenus.map((revenu) => revenu.date),
+    ...tickets.map((ticket) => ticket.date),
+  ].filter((date) => dateValide(date) && date <= dateLocale());
+  return dates.length ? dates.sort()[0] : dateLocale();
+}
+
+// Tous les mois du début de l'historique au mois courant (celui-ci toujours inclus).
 function listeMoisDisponibles() {
   const courant = dateLocale().slice(0, 7);
   const liste = [];
-  let [y, m] = dateSoldeInitial.slice(0, 7).split('-').map(Number);
+  let [y, m] = dateDebutHistorique().slice(0, 7).split('-').map(Number);
   const [cy, cm] = courant.split('-').map(Number);
   while (y < cy || (y === cy && m <= cm)) {
     liste.push(y + '-' + pad2(m));
@@ -1352,7 +1362,7 @@ function bornesBilan() {
   switch (bilanMode) {
     case 'un-mois': return bornesMoisCalendaire(bilanMois); // un mois précis = TOUJOURS calendaire
     case 'plage':   return { debut: bilanMoisDeb + '-01', fin: bornesMoisCalendaire(bilanMoisFin).fin };
-    case 'tout':    return { debut: dateSoldeInitial, fin: dateLocale() };
+    case 'tout':    return { debut: dateDebutHistorique(), fin: dateLocale() };
     default:        return bornesMoisCourant(); // « Ce mois-ci » suit la préférence
   }
 }
