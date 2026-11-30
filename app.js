@@ -3493,11 +3493,11 @@ function demarrer() {
       sauvegarder();
       if (type === 'depense') categorieChoisie = categorieId;
       afficherTotalMois();
-      terminerEdition(true);
+      terminerEdition(false);
       rendreChips();
-      const categorie = categorieOperation(type, categorieId);
-      montrerToast(formaterEuros(centimes) + ' dans ' +
-        (categorie ? categorie.nom : 'la catégorie') + ' ✔');
+      afficherOnglet(origineSaisieTicket === 'saisir'
+        ? 'historique'
+        : origineSaisieTicket);
     }
   });
   $('select-type-operation').addEventListener('change', function () {
