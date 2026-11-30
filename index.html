@@ -224,7 +224,7 @@
           <button type="button" class="bouton secondaire bouton-compact" data-ecran-reglages="reglages-labels">Labels</button>
         </div>
         <h3 class="titre-recurrents">Récurrents</h3>
-        <p class="info">Les prochaines échéances sont prévisionnelles. Confirme-les lorsqu’elles arrivent pour les enregistrer dans l’historique.</p>
+        <p class="info">Les échéances sont enregistrées automatiquement à leur date.</p>
         <div id="liste-abonnements-depense"></div>
         <button type="button" class="bouton secondaire bouton-compact" data-ajout-abonnement="depense" aria-label="Ajouter une dépense récurrente">Ajouter</button>
         <div id="emplacement-abonnement-depense">
@@ -243,15 +243,28 @@
               <option value="mensuelle" selected>Chaque mois</option>
               <option value="annuelle">Chaque année</option>
             </select>
-            <label for="champ-date-abonnement">Prochaine échéance</label>
-            <div class="date-saisie">
-              <input id="champ-date-abonnement" type="text" inputmode="numeric" maxlength="10"
-                     placeholder="JJ/MM/AAAA" autocomplete="off" required>
-              <button id="bouton-calendrier-abonnement" type="button" class="bouton-calendrier"
-                      aria-label="Choisir la prochaine échéance" aria-controls="calendrier-abonnement"
-                      aria-expanded="false" title="Choisir une date">📅</button>
-              <div id="calendrier-abonnement" class="calendrier-personnalise" role="dialog"
-                   aria-label="Choisir la prochaine échéance" hidden></div>
+            <div id="choix-jour-semaine" hidden>
+              <label for="select-jour-semaine">Le</label>
+              <select id="select-jour-semaine">
+                <option value="1">Lundi</option>
+                <option value="2">Mardi</option>
+                <option value="3">Mercredi</option>
+                <option value="4">Jeudi</option>
+                <option value="5">Vendredi</option>
+                <option value="6">Samedi</option>
+                <option value="0">Dimanche</option>
+              </select>
+            </div>
+            <div id="choix-jour-mois">
+              <label for="select-jour-mois">Le</label>
+              <select id="select-jour-mois"></select>
+            </div>
+            <div id="choix-date-annuelle" hidden>
+              <label for="select-jour-annee">Le</label>
+              <select id="select-jour-annee"></select>
+              <label for="select-mois-annee">Mois</label>
+              <select id="select-mois-annee"></select>
+              <p class="info">Le 29 février est reporté au 28 février les années non bissextiles.</p>
             </div>
             <button type="submit" id="bouton-valider-abonnement" class="bouton">Créer le récurrent</button>
             <button type="button" id="bouton-annuler-edition-abonnement" class="bouton secondaire">Annuler</button>
@@ -264,7 +277,7 @@
           <button type="button" class="bouton secondaire bouton-compact" data-ecran-reglages="reglages-categories-revenus" aria-label="Catégories de revenus">Catégories</button>
         </div>
         <h3 class="titre-recurrents">Récurrents</h3>
-        <p class="info">Les prochaines échéances sont prévisionnelles. Confirme-les lorsqu’elles arrivent pour les enregistrer dans l’historique.</p>
+        <p class="info">Les échéances sont enregistrées automatiquement à leur date.</p>
         <div id="liste-abonnements-revenu"></div>
         <button type="button" class="bouton secondaire bouton-compact" data-ajout-abonnement="revenu" aria-label="Ajouter un revenu récurrent">Ajouter</button>
         <div id="emplacement-abonnement-revenu"></div>

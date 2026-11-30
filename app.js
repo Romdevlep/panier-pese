@@ -357,10 +357,6 @@ function normaliserHorizonProjection(valeur) {
   return valeur === 0 ? 1 : HORIZON_PAR_DEFAUT;
 }
 
-function dateDefautAbonnement() {
-  return ajouterMois(dateLocale(), 1);
-}
-
 function categorieOperation(type, id) {
   return (type === 'revenu' ? categoriesRevenus : categories).find((c) => c.id === id);
 }
@@ -1497,9 +1493,60 @@ function dateSuivanteAbonnement(abonnement, dateCourante) {
       Math.min(jourCible, new Date(annee + 1, moisCible + 1, 0).getDate())));
   }
   const moisCible = mois;
-  const jourCible = Number.isInteger(abonnement.jourMois) ? abonnement.jourMois : jour;
+  const dernierJour = new Date(annee, moisCible + 1, 0).getDate();
+  const jourCible = abonnement.jourFinMois !== undefined
+    ? dernierJour - abonnement.jourFinMois
+    : Number.isInteger(abonnement.jourMois) ? abonnement.jourMois : jour;
   return dateLocale(new Date(annee, moisCible,
-    Math.min(jourCible, new Date(annee, moisCible + 1, 0).getDate())));
+    Math.min(jourCible, dernierJour)));
+}
+
+function prochaineDateAbonnement(regle, debut = dateLocale()) {
+  const [annee, mois] = debut.split('-').map(Number);
+  if (regle.frequence === 'hebdomadaire') {
+    const date = new Date(debut + 'T12:00:00');
+    date.setDate(date.getDate() + (regle.jourSemaine - date.getDay() + 7) % 7);
+    return dateLocale(date);
+  }
+  const datePourMois = (a, m) => {
+    const dernierJour = new Date(a, m + 1, 0).getDate();
+    const jour = regle.jourFinMois !== undefined
+      ? dernierJour - regle.jourFinMois : Math.min(regle.jourMois, dernierJour);
+    return dateLocale(new Date(a, m, jour));
+  };
+  if (regle.frequence === 'annuelle') {
+    const date = datePourMois(annee, regle.moisAnnee);
+    return date >= debut ? date : datePourMois(annee + 1, regle.moisAnnee);
+  }
+  const date = datePourMois(annee, mois - 1);
+  return date >= debut ? date : datePourMois(annee, mois);
+}
+
+function enregistrerEcheancesArrivees() {
+  const aujourdHui = dateLocale();
+  let modifie = false;
+  for (const abonnement of abonnements) {
+    if (abonnement.archivee) continue;
+    const collection = abonnement.type === 'revenu' ? revenus : depenses;
+    const datesEnregistrees = new Set(collection
+      .filter((operation) => operation.abonnementId === abonnement.id)
+      .map((operation) => operation.date));
+    while (abonnement.prochaineDate <= aujourdHui) {
+      const date = abonnement.prochaineDate;
+      if (!datesEnregistrees.has(date)) {
+        collection.push({
+          id: nouvelId(), date, montant: abonnement.montant,
+          categorieId: abonnement.categorieId, note: abonnement.nom,
+          source: abonnement.source === 'test' ? 'test' : 'abonnement',
+          abonnementId: abonnement.id, creeLe: new Date().toISOString(),
+        });
+      }
+      abonnement.prochaineDate = dateSuivanteAbonnement(abonnement, date);
+      modifie = true;
+    }
+  }
+  if (modifie) sauvegarder();
+  return modifie;
 }
 
 function evenementsProjection() {
@@ -1520,18 +1567,11 @@ function evenementsProjection() {
   for (const abonnement of abonnements) {
     if (abonnement.archivee || !abonnement.prochaineDate) continue;
     let date = abonnement.prochaineDate;
-    if (date <= aujourdHui) {
-      evenements.push({
-        date, type: abonnement.type, montant: abonnement.montant,
-        nom: abonnement.nom, abonnementId: abonnement.id, aConfirmer: true,
-      });
-      continue;
-    }
     let garde = 0;
     while (date <= fin && garde < 60) {
       evenements.push({
         date, type: abonnement.type, montant: abonnement.montant,
-        nom: abonnement.nom, abonnementId: abonnement.id, aConfirmer: false,
+        nom: abonnement.nom, abonnementId: abonnement.id,
       });
       date = dateSuivanteAbonnement(abonnement, date);
       garde++;
@@ -1553,7 +1593,7 @@ function construireCarteProjection() {
   carte.appendChild(description);
 
   const evenements = evenementsProjection();
-  const fluxFuturs = evenements.filter((e) => !e.aConfirmer);
+  const fluxFuturs = evenements;
   const soldeDuJour = soldeActuel();
   const points = [{ date: dateLocale(), label: 'Aujourd’hui', montant: soldeDuJour }];
   let solde = soldeDuJour;
@@ -1578,11 +1618,10 @@ function construireCarteProjection() {
   carte.appendChild(resume);
   carte.appendChild(construireCourbeProjection(points));
 
-  const recurrents = evenements.filter((e) => e.abonnementId && !e.aConfirmer);
+  const recurrents = evenements.filter((e) => e.abonnementId);
   const operationsManuelles = evenements.filter((e) => e.source === 'manuelle');
-  const echeancesAConfirmer = evenements.filter((e) => e.aConfirmer);
   let nombreLignes = 0;
-  const ajouterLigne = (libelleTexte, type, montantCentimes, detail, evenement) => {
+  const ajouterLigne = (libelleTexte, type, montantCentimes, detail) => {
     const ligne = document.createElement('div');
     ligne.className = 'projection-evenement';
     const libelle = document.createElement('span');
@@ -1594,15 +1633,6 @@ function construireCarteProjection() {
       const sousTitre = document.createElement('small');
       sousTitre.textContent = detail;
       ligne.appendChild(sousTitre);
-    }
-    if (evenement) {
-      const bouton = document.createElement('button');
-      bouton.type = 'button';
-      bouton.className = 'bouton secondaire';
-      bouton.textContent = 'Confirmer';
-      bouton.addEventListener('click', () =>
-        confirmerEcheance(evenement.abonnementId, evenement.date));
-      ligne.appendChild(bouton);
     }
     carte.appendChild(ligne);
     nombreLignes++;
@@ -1641,21 +1671,6 @@ function construireCarteProjection() {
         dateCourte(operation.date) + ' · ' + operation.nom,
         operation.type,
         operation.montant
-      );
-    }
-  }
-
-  if (echeancesAConfirmer.length) {
-    const titreEcheances = document.createElement('h3');
-    titreEcheances.textContent = 'Échéances à confirmer';
-    carte.appendChild(titreEcheances);
-    for (const evenement of echeancesAConfirmer) {
-      ajouterLigne(
-        dateCourte(evenement.date) + ' · ' + evenement.nom,
-        evenement.type,
-        evenement.montant,
-        null,
-        evenement
       );
     }
   }
@@ -1726,22 +1741,6 @@ function construireCourbeProjection(points) {
   conteneur.appendChild(svg);
   conteneur.appendChild(labelsDates);
   return conteneur;
-}
-
-function confirmerEcheance(id, date) {
-  const abonnement = abonnements.find((a) => a.id === id);
-  if (!abonnement || abonnement.archivee || abonnement.prochaineDate !== date || date > dateLocale()) return;
-  const entree = {
-    id: nouvelId(), date, montant: abonnement.montant,
-    categorieId: abonnement.categorieId, note: abonnement.nom,
-    source: abonnement.source === 'test' ? 'test' : 'abonnement',
-    abonnementId: abonnement.id, creeLe: new Date().toISOString(),
-  };
-  (abonnement.type === 'revenu' ? revenus : depenses).push(entree);
-  abonnement.prochaineDate = dateSuivanteAbonnement(abonnement, date);
-  sauvegarder();
-  rafraichirTout();
-  montrerToast('Échéance confirmée ✔');
 }
 
 /* ---------- 10. ONGLET RÉGLAGES : CATÉGORIES ---------- */
@@ -1969,6 +1968,68 @@ function remplirCategoriesAbonnement(type) {
   select.value = selection;
 }
 
+function mettreAJourChoixFrequence() {
+  const frequence = $('select-frequence-abonnement').value;
+  $('choix-jour-semaine').hidden = frequence !== 'hebdomadaire';
+  $('choix-jour-mois').hidden = frequence !== 'mensuelle';
+  $('choix-date-annuelle').hidden = frequence !== 'annuelle';
+}
+
+function regleAbonnement(abonnement) {
+  const [, mois, jour] = abonnement.prochaineDate.split('-').map(Number);
+  if (abonnement.frequence === 'hebdomadaire') {
+    return { frequence: 'hebdomadaire',
+      jourSemaine: new Date(abonnement.prochaineDate + 'T12:00:00').getDay() };
+  }
+  if (abonnement.frequence === 'annuelle') {
+    return { frequence: 'annuelle', jourMois: abonnement.jourMois ?? jour,
+      moisAnnee: abonnement.moisAnnee ?? mois - 1 };
+  }
+  return abonnement.jourFinMois !== undefined
+    ? { frequence: 'mensuelle', jourFinMois: abonnement.jourFinMois }
+    : { frequence: 'mensuelle', jourMois: abonnement.jourMois ?? jour };
+}
+
+function regleFormulaireAbonnement() {
+  const frequence = $('select-frequence-abonnement').value;
+  if (frequence === 'hebdomadaire') {
+    return { frequence, jourSemaine: Number($('select-jour-semaine').value) };
+  }
+  if (frequence === 'annuelle') {
+    return { frequence, jourMois: Number($('select-jour-annee').value),
+      moisAnnee: Number($('select-mois-annee').value) };
+  }
+  const choix = $('select-jour-mois').value;
+  return choix === 'dernier' || choix === 'avant-dernier'
+    ? { frequence, jourFinMois: choix === 'dernier' ? 0 : 1 }
+    : { frequence, jourMois: Number(choix) };
+}
+
+function preparerChoixAbonnement(abonnement) {
+  const selectMois = $('select-jour-mois');
+  selectMois.replaceChildren();
+  for (let jour = 1; jour <= 28; jour++) selectMois.appendChild(new Option(String(jour), String(jour)));
+  const regle = abonnement ? regleAbonnement(abonnement) : null;
+  if (regle && regle.frequence === 'mensuelle' && regle.jourMois > 28) {
+    selectMois.appendChild(new Option(regle.jourMois + ' (récurrent existant)', String(regle.jourMois)));
+  }
+  selectMois.appendChild(new Option('Dernier jour du mois', 'dernier'));
+  selectMois.appendChild(new Option('Avant-dernier jour du mois', 'avant-dernier'));
+  if (regle) {
+    $('select-frequence-abonnement').value = regle.frequence;
+    if (regle.frequence === 'hebdomadaire') $('select-jour-semaine').value = String(regle.jourSemaine);
+    if (regle.frequence === 'mensuelle') {
+      selectMois.value = regle.jourFinMois === 0 ? 'dernier' :
+        regle.jourFinMois === 1 ? 'avant-dernier' : String(regle.jourMois);
+    }
+    if (regle.frequence === 'annuelle') {
+      $('select-jour-annee').value = String(regle.jourMois);
+      $('select-mois-annee').value = String(regle.moisAnnee);
+    }
+  }
+  mettreAJourChoixFrequence();
+}
+
 function rendreAbonnements() {
   for (const type of ['depense', 'revenu']) $('liste-abonnements-' + type).innerHTML = '';
   for (const abonnement of abonnements) {
@@ -1995,6 +2056,9 @@ function rendreAbonnements() {
     suspendre.setAttribute('aria-label', suspendre.title + ' ' + abonnement.nom);
     suspendre.addEventListener('click', () => {
       abonnement.archivee = !abonnement.archivee;
+      if (!abonnement.archivee && abonnement.prochaineDate < dateLocale()) {
+        abonnement.prochaineDate = prochaineDateAbonnement(regleAbonnement(abonnement));
+      }
       sauvegarder();
       rafraichirTout();
     });
@@ -2038,12 +2102,11 @@ function ouvrirFormulaireAbonnement(type, abonnement = null) {
   $('form-abonnement').hidden = false;
   $('titre-form-abonnement').textContent = abonnement ? 'Modifier un récurrent' : 'Ajouter un récurrent';
   remplirCategoriesAbonnement(type);
+  preparerChoixAbonnement(abonnement);
   if (abonnement) {
     $('champ-nom-abonnement').value = abonnement.nom;
     $('select-categorie-abonnement').value = abonnement.categorieId;
     $('champ-montant-abonnement').value = (abonnement.montant / 100).toFixed(2);
-    $('select-frequence-abonnement').value = abonnement.frequence;
-    $('champ-date-abonnement').value = datePourAffichage(abonnement.prochaineDate);
   }
   $('bouton-valider-abonnement').textContent = abonnement ? 'Enregistrer les modifications' : 'Créer le récurrent';
   $('champ-nom-abonnement').focus();
@@ -2056,7 +2119,6 @@ function ouvrirEditionAbonnement(abonnement) {
 function annulerEditionAbonnement() {
   editionAbonnement = null;
   $('form-abonnement').reset();
-  $('champ-date-abonnement').value = datePourAffichage(dateDefautAbonnement());
   $('form-abonnement').hidden = true;
   fermerCalendriersDate();
 }
@@ -2277,7 +2339,10 @@ async function importerJSON(fichier) {
                 abonnement.jourMois < 1 || abonnement.jourMois > 31)) ||
             (abonnement.moisAnnee !== undefined &&
               (!Number.isInteger(abonnement.moisAnnee) ||
-                abonnement.moisAnnee < 0 || abonnement.moisAnnee > 11))) return null;
+                abonnement.moisAnnee < 0 || abonnement.moisAnnee > 11)) ||
+            (abonnement.jourFinMois !== undefined &&
+              (abonnement.frequence !== 'mensuelle' ||
+                ![0, 1].includes(abonnement.jourFinMois)))) return null;
         const [, mois, jour] = abonnement.prochaineDate.split('-').map(Number);
         return {
           ...abonnement,
@@ -2998,6 +3063,7 @@ function ouvrirFicheTicket(id, mode = 'consultation') {
 /* ---------- 12. DÉMARRAGE : câblage des événements + premier rendu ---------- */
 
 function rafraichirTout() {
+  enregistrerEcheancesArrivees();
   mettreAJourFormulaireSoldeInitial();
   $('select-horizon-projection').value = String(horizonProjection);
   mettreAJourFormulaireType($('select-type-operation').value || 'depense',
@@ -3015,11 +3081,7 @@ function demarrer() {
   const champsCalendrier = [
     {
       champ: 'champ-date', calendrier: 'calendrier-date',
-      bouton: 'bouton-calendrier-date', dateMin: () => null, dateMax: dateMaxProjection,
-    },
-    {
-      champ: 'champ-date-abonnement', calendrier: 'calendrier-abonnement',
-      bouton: 'bouton-calendrier-abonnement', dateMin: dateLocale, dateMax: dateMaxProjection,
+      bouton: 'bouton-calendrier-date', dateMin: () => null, dateMax: () => null,
     },
     {
       champ: 'champ-date-solde-initial', calendrier: 'calendrier-solde',
@@ -3111,10 +3173,6 @@ function demarrer() {
       return;
     }
     const note = $('champ-note').value.trim();
-    if (date > dateMaxProjection()) {
-      alert('La date dépasse l’horizon choisi dans la page Projection.');
-      return;
-    }
     const collection = type === 'revenu' ? revenus : depenses;
 
     if (editionEnCours) {
@@ -3258,19 +3316,15 @@ function demarrer() {
   for (const bouton of document.querySelectorAll('[data-ajout-abonnement]')) {
     bouton.addEventListener('click', () => ouvrirFormulaireAbonnement(bouton.dataset.ajoutAbonnement));
   }
+  $('select-frequence-abonnement').addEventListener('change', mettreAJourChoixFrequence);
   $('form-abonnement').addEventListener('submit', (e) => {
     e.preventDefault();
     const nom = $('champ-nom-abonnement').value.trim();
     const montant = parseMontant($('champ-montant-abonnement').value);
     const type = typeAbonnementEnCours;
     const categorieId = $('select-categorie-abonnement').value;
-    const prochaineDate = dateDepuisAffichage($('champ-date-abonnement').value);
     if (!nom || montant === null || !categorieId) {
       alert('Complète tous les champs de l’abonnement.');
-      return;
-    }
-    if (!prochaineDate) {
-      alert('Saisis une date valide au format JJ/MM/AAAA.');
       return;
     }
     const recurrent = editionAbonnement
@@ -3280,31 +3334,31 @@ function demarrer() {
       alert('Ce récurrent n’existe plus. Annule la modification et réessaie.');
       return;
     }
-    if ((prochaineDate < dateLocale() || prochaineDate > dateMaxProjection()) &&
-        (!recurrent || prochaineDate !== recurrent.prochaineDate)) {
-      alert('La prochaine échéance doit être comprise entre aujourd’hui et la fin de la projection.');
-      return;
-    }
     const categorie = categorieOperation(type, categorieId);
     if (!categorie || (categorie.archivee && (!recurrent || recurrent.categorieId !== categorieId))) {
       alert('Choisis une catégorie disponible.');
       return;
     }
-    const [, mois, jour] = prochaineDate.split('-').map(Number);
+    const regle = regleFormulaireAbonnement();
+    if (regle.frequence === 'annuelle' &&
+        regle.jourMois > new Date(2024, regle.moisAnnee + 1, 0).getDate()) {
+      alert('Choisis un jour valide pour ce mois.');
+      return;
+    }
     if (recurrent) {
-      const dateModifiee = prochaineDate !== recurrent.prochaineDate;
-      const frequence = $('select-frequence-abonnement').value;
+      const regleModifiee = JSON.stringify(regle) !== JSON.stringify(regleAbonnement(recurrent));
+      const prochaineDate = regleModifiee ? prochaineDateAbonnement(regle) : recurrent.prochaineDate;
+      delete recurrent.jourMois;
+      delete recurrent.moisAnnee;
+      delete recurrent.jourFinMois;
+      delete recurrent.jourSemaine;
       Object.assign(recurrent, {
-        nom, montant, type, categorieId,
-        frequence, prochaineDate,
-        jourMois: dateModifiee ? jour : recurrent.jourMois,
-        moisAnnee: dateModifiee ? mois - 1 : recurrent.moisAnnee,
+        nom, montant, type, categorieId, ...regle, prochaineDate,
       });
     } else {
       abonnements.push({
-        id: nouvelId(), nom, montant, type, categorieId,
-        frequence: $('select-frequence-abonnement').value,
-        prochaineDate, jourMois: jour, moisAnnee: mois - 1,
+        id: nouvelId(), nom, montant, type, categorieId, ...regle,
+        prochaineDate: prochaineDateAbonnement(regle),
         archivee: false, creeLe: new Date().toISOString(),
       });
     }
@@ -3451,9 +3505,16 @@ function demarrer() {
 
   // — Premier remplissage de l'écran
   chargerDepuisStockage();
+  enregistrerEcheancesArrivees();
   mettreAJourFormulaireSoldeInitial();
   $('select-horizon-projection').value = String(horizonProjection);
-  $('champ-date-abonnement').value = datePourAffichage(dateDefautAbonnement());
+  for (let jour = 1; jour <= 31; jour++) {
+    $('select-jour-annee').appendChild(new Option(String(jour), String(jour)));
+  }
+  for (let mois = 0; mois < 12; mois++) {
+    const nom = new Date(2024, mois, 1).toLocaleDateString('fr-FR', { month: 'long' });
+    $('select-mois-annee').appendChild(new Option(nom, String(mois)));
+  }
   remplirCategoriesAbonnement('depense');
   mettreAJourFormulaireType('depense', categorieChoisie);
   rendreChips();
@@ -3466,6 +3527,21 @@ function demarrer() {
   rendreInfoExport();
   rendreListeLabels();
   afficherOnglet(prefAccueil());
+  const actualiserJour = () => {
+    if (enregistrerEcheancesArrivees()) rafraichirTout();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) actualiserJour();
+  });
+  const programmerActualisation = () => {
+    const demain = new Date();
+    demain.setHours(24, 0, 0, 100);
+    setTimeout(() => {
+      actualiserJour();
+      programmerActualisation();
+    }, demain.getTime() - Date.now());
+  };
+  programmerActualisation();
 }
 
 demarrer();

@@ -26,8 +26,9 @@ niveau de détail.
 - 💶 **Budget global** : saisie des dépenses et des revenus, avec des
   catégories distinctes
 - 🔁 **Récurrents** : échéances hebdomadaires, mensuelles ou annuelles
-  projetées à l’avance ; chaque échéance est confirmée à son arrivée avant
-  d’être ajoutée à l’historique
+  projetées à l’avance et enregistrées automatiquement à leur date, avec
+  rattrapage des échéances passées à l’ouverture de l’application ; les échéances
+  pendant une suspension ne sont pas enregistrées lors de la reprise
 - 📈 **Projection du solde** : solde de départ daté et verrouillé après
   enregistrement, modifiable après déverrouillage explicite ; les opérations
   postérieures à cette date actualisent le solde courant ; horizon de +1 à +12
@@ -90,6 +91,7 @@ niveau de détail.
   la saisie des revenus ni pendant la modification d’une opération.
   Pour essayer le budget global, saisir un revenu, régler le solde de départ
   dans **Réglages → Initialisation** et l’horizon dans **Projection**, puis
-  ajouter un récurrent avec une échéance
-  comprise dans cet horizon. Ses prévisions apparaissent au **Bilan** ; elles
-  ne deviennent des opérations réelles qu’après confirmation à l’échéance.
+  ajouter un récurrent en choisissant son jour et sa fréquence. Ses prochaines
+  échéances apparaissent dans **Projection** et deviennent automatiquement des
+  opérations dans l’historique le jour venu. La saisie d’opérations futures
+  n’est pas limitée par l’horizon de projection.
