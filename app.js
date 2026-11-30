@@ -3222,6 +3222,8 @@ function demarrer() {
   const logo = LOGOS_ACCUEIL[rotation % LOGOS_ACCUEIL.length];
   $('logo-accueil').src = logo.fichier;
   $('logo-accueil').alt = logo.description;
+  $('logo-entete').src = logo.fichier;
+  $('logo-entete').alt = '';
   localStorage.setItem(CLE_ROTATION_LOGO, String(rotation + 1));
 
   const champsCalendrier = [

@@ -25,7 +25,11 @@ header, nav, main { max-width: 480px; margin: 0 auto; }
 
 header { padding: 16px 16px 8px; }
 header .entete-haut { display: flex; align-items: center; justify-content: space-between; }
-header h1 { margin: 0; font-size: 1.4rem; }
+header h1 {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0; font-size: 1.4rem;
+}
+.logo-entete { display: block; width: 32px; height: 32px; object-fit: contain; }
 .total-mois { margin: 4px 0 0; color: var(--texte-secondaire); font-size: 0.95rem; }
 .bouton-reglages {
   border: 0; border-radius: 10px; padding: 8px;
