@@ -135,7 +135,7 @@ input:focus, select:focus { outline: 2px solid var(--vert); border-color: var(--
 .option-suivi { display: flex; align-items: center; gap: 8px; margin: 16px 0; color: var(--texte); }
 .option-suivi input { width: auto; margin: 0; }
 .titre-analyse {
-  margin: 0; color: var(--texte); font-size: 1.05rem; font-weight: 700;
+  margin: 0 0 4px; color: var(--texte-secondaire); font-size: 1rem; font-weight: 700;
 }
 .bilan-dimension { padding: 10px 12px; font-size: 0.95rem; }
 .bilan-groupe > h2 {

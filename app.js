@@ -1255,8 +1255,23 @@ function construireCarteEvolution(lignes) {
   const carte = document.createElement('div');
   carte.className = 'carte';
   const titre = document.createElement('h2');
-  titre.textContent = 'Évolution (6 mois)';
+  titre.textContent = 'Évolution';
   carte.appendChild(titre);
+
+  const libelleDuree = document.createElement('label');
+  libelleDuree.htmlFor = 'select-evolution-duree';
+  libelleDuree.textContent = 'Sur';
+  const selectDuree = document.createElement('select');
+  selectDuree.id = 'select-evolution-duree';
+  selectDuree.setAttribute('aria-label', 'Durée de l’évolution');
+  for (const valeur of ['3', '6', '12', 'tout']) {
+    selectDuree.appendChild(new Option(
+      valeur === 'tout' ? 'Depuis le début' : valeur + ' mois',
+      valeur
+    ));
+  }
+  selectDuree.value = bilanEvolutionDuree;
+  carte.append(libelleDuree, selectDuree);
 
   const libellePerimetre = document.createElement('label');
   libellePerimetre.htmlFor = 'select-evolution-perimetre';
@@ -1304,7 +1319,7 @@ function construireCarteEvolution(lignes) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 ' + largeur + ' ' + hauteur);
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Évolution des dépenses par mois sur six mois');
+  svg.setAttribute('aria-label', 'Évolution des dépenses par mois');
   const [typePerimetre, idPerimetre] = bilanPerimetre.split(':');
   const categoriePerimetre = typePerimetre === 'categorie'
     ? categorieParId(idPerimetre) : null;
@@ -1333,6 +1348,8 @@ function construireCarteEvolution(lignes) {
   carte.appendChild(svg);
   const labelsMois = document.createElement('div');
   labelsMois.className = 'evolution-mois';
+  labelsMois.style.gridTemplateColumns =
+    'repeat(' + lignes.length + ', minmax(0, 1fr))';
   lignes.forEach((l) => {
     const item = document.createElement('span');
     item.textContent = l.libelle;
@@ -1341,6 +1358,8 @@ function construireCarteEvolution(lignes) {
   carte.appendChild(labelsMois);
   const montants = document.createElement('div');
   montants.className = 'evolution-montants';
+  montants.style.gridTemplateColumns =
+    'repeat(' + lignes.length + ', minmax(0, 1fr))';
   lignes.forEach((l) => {
     const item = document.createElement('span');
     item.textContent = formaterEuros(l.cents);
@@ -1356,6 +1375,7 @@ let bilanMois    = dateLocale().slice(0, 7);   // sélecteur « un mois »
 let bilanMoisDeb = dateLocale().slice(0, 7);   // sélecteur « plage » début
 let bilanMoisFin = dateLocale().slice(0, 7);   // sélecteur « plage » fin
 let bilanPerimetre = 'tout';
+let bilanEvolutionDuree = '6';
 
 // Bornes effectivement utilisées selon le mode.
 function bornesBilan() {
@@ -1556,7 +1576,7 @@ function rendreBilan() {
     conteneurDepenses.appendChild(construireCarteBarres('Répartition', lignes));
   }
 
-  // — Évolution 6 mois : vue de tendance, toujours en MOIS CALENDARIRES,
+  // — Évolution : vue de tendance, toujours en MOIS CALENDARIRES,
   //   ancrée sur aujourd'hui (indépendante de la période sélectionnée).
   if (bilanDimension === 'label' && !bilanPerimetre.startsWith('label:')) {
     const premier = labels.find((l) => l.suiviEvolution !== false);
@@ -1575,13 +1595,20 @@ function rendreBilan() {
     }
   }
   const moisCalendaire = dateLocale().slice(0, 7);
-  const sixMois = [];
+  const moisEvolution = [];
   const aujourdhui = new Date();
-  for (let i = 5; i >= 0; i--) {
+  const debutMoisHistorique = dateDebutHistorique().slice(0, 7);
+  let nombreMois = bilanEvolutionDuree === 'tout'
+    ? ((aujourdhui.getFullYear() * 12 + aujourdhui.getMonth()) -
+       (Number(debutMoisHistorique.slice(0, 4)) * 12 +
+        Number(debutMoisHistorique.slice(5, 7)) - 1) + 1)
+    : Number(bilanEvolutionDuree);
+  nombreMois = Math.max(nombreMois, 1);
+  for (let i = nombreMois - 1; i >= 0; i--) {
     const d = new Date(aujourdhui.getFullYear(), aujourdhui.getMonth() - i, 1);
-    sixMois.push(dateLocale(d).slice(0, 7));
+    moisEvolution.push(dateLocale(d).slice(0, 7));
   }
-  const lignesMois = sixMois.map((m) => ({
+  const lignesMois = moisEvolution.map((m) => ({
     libelle: new Date(m + '-01T12:00:00')
       .toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }),
     couleur: m === moisCalendaire ? '#2e7d32' : '#a5c8a7',
@@ -3669,9 +3696,14 @@ function demarrer() {
     rendreBilan();
   });
   $('bilan-contenu').addEventListener('change', (e) => {
-    if (e.target.id !== 'select-evolution-perimetre') return;
-    bilanPerimetre = e.target.value;
-    rendreBilan();
+    if (e.target.id === 'select-evolution-perimetre') {
+      bilanPerimetre = e.target.value;
+      rendreBilan();
+    }
+    if (e.target.id === 'select-evolution-duree') {
+      bilanEvolutionDuree = e.target.value;
+      rendreBilan();
+    }
   });
   $('select-bilan-debut').addEventListener('change', function () {
     bilanMoisDeb = this.value;
