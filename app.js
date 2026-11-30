@@ -941,7 +941,7 @@ function mettreAJourFormulaireType(type, categorieId) {
       if (cat && cat.archivee) select.appendChild(new Option(cat.nom + ' (archivée)', cat.id));
       select.value = categorieId;
     }
-    $('bouton-valider').textContent = editionEnCours ? 'Enregistrer la modification' : 'Ajouter la rentrée d’argent';
+    $('bouton-valider').textContent = editionEnCours ? 'Enregistrer la modification' : 'Ajouter le revenu';
   } else {
     if (categorieId !== undefined) categorieChoisie = categorieId;
     peuplerSelectCategories();
@@ -1008,7 +1008,7 @@ function ouvrirFicheOperation(id, type) {
   if (!operation) return;
   ficheOperation = { id, type };
   const cat = categorieOperation(type, operation.categorieId);
-  $('operation-titre').textContent = (type === 'revenu' ? 'Rentrée : ' : 'Dépense : ') +
+  $('operation-titre').textContent = (type === 'revenu' ? 'Revenu : ' : 'Dépense : ') +
     (cat ? cat.nom : '(catégorie supprimée)');
   $('operation-montant').textContent = (type === 'revenu' ? '+' : '−') + formaterEuros(operation.montant);
   $('operation-date').textContent = new Date(operation.date + 'T12:00:00').toLocaleDateString(
@@ -1190,7 +1190,7 @@ function supprimerDepense(id) {
 
 function supprimerOperation(id, type) {
   const collection = type === 'revenu' ? revenus : depenses;
-  const nom = type === 'revenu' ? 'rentrée d’argent' : 'dépense';
+  const nom = type === 'revenu' ? 'revenu' : 'dépense';
   if (!confirm('Supprimer cette ' + nom + ' ?')) return;
   if (type === 'revenu') revenus = collection.filter((d) => d.id !== id);
   else depenses = collection.filter((d) => d.id !== id);
@@ -1198,7 +1198,7 @@ function supprimerOperation(id, type) {
   afficherTotalMois();
   rendreHistorique();
   rendreBilan();
-  montrerToast(type === 'revenu' ? 'Rentrée supprimée' : 'Dépense supprimée');
+  montrerToast(type === 'revenu' ? 'Revenu supprimé' : 'Dépense supprimée');
 }
 
 /* ---------- 9. ONGLET BILAN ---------- */
@@ -3479,7 +3479,7 @@ function demarrer() {
       sauvegarder();
       afficherTotalMois();
       terminerEdition(false);
-      montrerToast(type === 'revenu' ? 'Rentrée modifiée ✔' : 'Dépense modifiée ✔');
+      montrerToast(type === 'revenu' ? 'Revenu modifié ✔' : 'Dépense modifiée ✔');
       afficherOnglet('historique');
     } else {
       collection.push({

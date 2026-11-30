@@ -20,7 +20,7 @@ les jugements a posteriori (dépenses « évitables »).
 ## 3. Périmètre V1
 
 ### 3.1 Saisie des opérations
-Une opération est une dépense ou une rentrée d’argent : montant positif,
+Une opération est une dépense ou un revenu : montant positif,
 catégorie du type correspondant, date (aujourd'hui par défaut), note
 optionnelle. Une date future peut être saisie au-delà de l'horizon de projection.
 Les opérations futures restent prévisionnelles et ne sont pas incluses dans
@@ -88,7 +88,7 @@ automatiquement (répétition générale faite en phase C sur les tickets simul�
 ### 3.6 Historique
 Fusion chronologique des dépenses, revenus et tickets, un titre par mois,
 recherche insensible aux accents (catégorie, note, magasin), opérations
-futures signalées comme « À venir ». Toucher une dépense ou une rentrée ouvre sa fiche (Modifier,
+futures signalées comme « À venir ». Toucher une dépense ou un revenu ouvre sa fiche (Modifier,
 Supprimer, Retour), comme pour un ticket ; abandonner une modification
 ramène à la fiche.
 
