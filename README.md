@@ -83,9 +83,8 @@ niveau de détail.
   d'écrire le gros œuvre. Presque tout le prototype survit en phase D.
 - **Comment tester ?** Ouvrir `index.html` dans un navigateur. Un jeu de test
   reproductible (2 dépenses unitaires, 18 tickets répartis sur 6 mois, revenus
-  et récurrents) est disponible dans **Réglages → Zone de danger** ; le salaire
-  net moyen se règle dans **Réglages → Revenus** et sert aux revenus du jeu
-  et à leur projection future. Pour essayer la simulation
+  et récurrents) est disponible dans **Réglages → Zone de danger** ; les salaires
+  fictifs et le récurrent associé sont fixés à 2 000 € par mois. Pour essayer la simulation
   d'un ticket, aller dans **Saisir** et cliquer sur **Simuler un ticket (V2)**.
   La simulation de ticket concerne les dépenses ; le bouton n’apparaît pas pour
   la saisie des revenus ni pendant la modification d’une opération.

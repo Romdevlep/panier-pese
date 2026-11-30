@@ -245,6 +245,6 @@ verrouillage du solde, horizon de projection, liste de courses et date du dernie
 _Cadrage : application offline-first, aucune donnée transmise à un serveur ;
 dépôt public sans secret. Les outils de test intégrés au prototype (jeu de
 données à graine fixe avec deux dépenses unitaires, trois tickets par mois sur
-six mois, six revenus mensuels au montant moyen paramétrable et abonnements,
+six mois, six revenus mensuels de 2 000 € et récurrents,
 simulation de ticket, purge ciblée `source: 'test'`) sont des instruments de
 développement, à retirer en version finale._
