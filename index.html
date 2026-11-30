@@ -219,12 +219,14 @@
     <section id="onglet-reglages" hidden>
       <div class="carte">
         <h2>Dépenses</h2>
-        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-categories">Catégories</button>
-        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-labels">Labels</button>
+        <div class="actions-organisation">
+          <button type="button" class="bouton secondaire bouton-compact" data-ecran-reglages="reglages-categories">Catégories</button>
+          <button type="button" class="bouton secondaire bouton-compact" data-ecran-reglages="reglages-labels">Labels</button>
+        </div>
         <h3 class="titre-recurrents">Récurrents</h3>
         <p class="info">Les prochaines échéances sont prévisionnelles. Confirme-les lorsqu’elles arrivent pour les enregistrer dans l’historique.</p>
         <div id="liste-abonnements-depense"></div>
-        <button type="button" class="bouton secondaire" data-ajout-abonnement="depense">Ajouter une dépense récurrente</button>
+        <button type="button" class="bouton secondaire bouton-compact" data-ajout-abonnement="depense" aria-label="Ajouter une dépense récurrente">Ajouter</button>
         <div id="emplacement-abonnement-depense">
           <form id="form-abonnement" hidden>
             <h3 id="titre-form-abonnement">Ajouter un récurrent</h3>
@@ -258,11 +260,13 @@
       </div>
       <div class="carte">
         <h2>Revenus</h2>
-        <button type="button" class="bouton secondaire" data-ecran-reglages="reglages-categories-revenus" aria-label="Catégories de revenus">Catégories</button>
+        <div class="actions-organisation">
+          <button type="button" class="bouton secondaire bouton-compact" data-ecran-reglages="reglages-categories-revenus" aria-label="Catégories de revenus">Catégories</button>
+        </div>
         <h3 class="titre-recurrents">Récurrents</h3>
         <p class="info">Les prochaines échéances sont prévisionnelles. Confirme-les lorsqu’elles arrivent pour les enregistrer dans l’historique.</p>
         <div id="liste-abonnements-revenu"></div>
-        <button type="button" class="bouton secondaire" data-ajout-abonnement="revenu">Ajouter un revenu récurrent</button>
+        <button type="button" class="bouton secondaire bouton-compact" data-ajout-abonnement="revenu" aria-label="Ajouter un revenu récurrent">Ajouter</button>
         <div id="emplacement-abonnement-revenu"></div>
       </div>
       <div class="carte">

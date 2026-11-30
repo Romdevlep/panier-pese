@@ -107,7 +107,13 @@ main { padding: 8px 16px 96px; }
 }
 .carte h2 { margin: 0 0 10px; font-size: 1.05rem; }
 .carte h3 { margin: 14px 0 4px; font-size: 0.9rem; color: var(--texte-secondaire); }
-.carte h3.titre-recurrents { color: var(--texte); }
+.carte h3.titre-recurrents { margin-top: 20px; font-size: 1.05rem; color: var(--texte); }
+.actions-organisation { display: flex; flex-wrap: wrap; gap: 8px; }
+.bouton.bouton-compact {
+  display: inline-block; width: auto; min-height: 44px;
+  margin: 8px 0 0; padding: 8px 16px; font-size: 0.95rem;
+}
+.actions-organisation .bouton-compact { margin: 0; }
 .retour-reglages { margin: 0 0 14px; }
 
 /* ---------- Formulaires ---------- */
@@ -396,10 +402,12 @@ input:focus, select:focus { outline: 2px solid var(--vert); border-color: var(--
 }
 .abonnement-ligne.archivee { opacity: 0.55; }
 .abonnement-ligne .quoi { flex: 1; min-width: 0; }
+.abonnement-ligne .quoi strong, .abonnement-ligne .quoi small { overflow-wrap: anywhere; }
 .abonnement-ligne .quoi strong { color: var(--texte-secondaire); }
 .abonnement-ligne .quoi small { display: block; color: var(--texte-secondaire); }
 .abonnement-ligne .boutons { display: flex; }
 .abonnement-ligne .boutons button {
+  min-width: 44px; min-height: 44px;
   border: 0; background: transparent; padding: 6px; font-size: 1rem;
 }
 .operation-future { border-style: dashed; background: #f7fbf8; }

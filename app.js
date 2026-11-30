@@ -1980,12 +1980,11 @@ function rendreAbonnements() {
     const nom = document.createElement('strong');
     nom.textContent = abonnement.nom + (abonnement.archivee ? ' · suspendu' : '');
     const info = document.createElement('small');
-    const categorie = categorieOperation(abonnement.type, abonnement.categorieId);
     const frequence = abonnement.frequence === 'hebdomadaire' ? 'chaque semaine' :
       abonnement.frequence === 'annuelle' ? 'chaque année' : 'chaque mois';
-    info.textContent = formaterEuros(abonnement.montant) + ' · ' + frequence +
-      ' · ' + (categorie ? categorie.nom : 'catégorie supprimée') +
-      ' · prochaine échéance ' + dateCourte(abonnement.prochaineDate);
+    const resume = formaterEuros(abonnement.montant) + ' · ' + frequence;
+    info.textContent = resume + ' · ' + dateCourte(abonnement.prochaineDate);
+    info.setAttribute('aria-label', resume + ' · prochaine échéance ' + dateCourte(abonnement.prochaineDate));
     detail.append(nom, info);
     const boutons = document.createElement('div');
     boutons.className = 'boutons';
@@ -1993,6 +1992,7 @@ function rendreAbonnements() {
     suspendre.type = 'button';
     suspendre.textContent = abonnement.archivee ? '▶️' : '⏸️';
     suspendre.title = abonnement.archivee ? 'Reprendre' : 'Suspendre';
+    suspendre.setAttribute('aria-label', suspendre.title + ' ' + abonnement.nom);
     suspendre.addEventListener('click', () => {
       abonnement.archivee = !abonnement.archivee;
       sauvegarder();
@@ -2008,6 +2008,7 @@ function rendreAbonnements() {
     supprimer.type = 'button';
     supprimer.textContent = '🗑️';
     supprimer.title = 'Supprimer le récurrent';
+    supprimer.setAttribute('aria-label', supprimer.title + ' ' + abonnement.nom);
     supprimer.addEventListener('click', () => {
       if (!confirm('Supprimer le récurrent « ' + abonnement.nom + ' » ?')) return;
       abonnements = abonnements.filter((a) => a.id !== abonnement.id);
