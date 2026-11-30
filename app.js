@@ -1093,9 +1093,9 @@ function construireLigneTicket(t) {
   montant.className = 'montant';
   montant.textContent = formaterEuros(total);
 
-  quoi.appendChild(montant); // réutilise l'alignement : ticket = une ligne large
   ligne.appendChild(nok);
   ligne.appendChild(quoi);
+  ligne.appendChild(montant);
   ligne.addEventListener('click', () => ouvrirFicheTicket(t.id));
   return ligne;
 }
