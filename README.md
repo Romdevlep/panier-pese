@@ -28,7 +28,9 @@ niveau de détail.
 - 🔁 **Récurrents** : échéances hebdomadaires, mensuelles ou annuelles
   projetées à l’avance et enregistrées automatiquement à leur date, avec
   rattrapage des échéances passées à l’ouverture de l’application ; les échéances
-  pendant une suspension ne sont pas enregistrées lors de la reprise
+  pendant une suspension ne sont pas enregistrées lors de la reprise. Le choix
+  mensuel propose des jours courants, un autre jour entre 1 et 28 et les deux
+  derniers jours du mois ; le jour annuel est saisi selon le mois choisi
 - 📈 **Projection du solde** : solde de départ daté et verrouillé après
   enregistrement, modifiable après déverrouillage explicite ; les opérations
   postérieures à cette date actualisent le solde courant ; horizon de +1 à +12

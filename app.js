@@ -1973,6 +1973,15 @@ function mettreAJourChoixFrequence() {
   $('choix-jour-semaine').hidden = frequence !== 'hebdomadaire';
   $('choix-jour-mois').hidden = frequence !== 'mensuelle';
   $('choix-date-annuelle').hidden = frequence !== 'annuelle';
+  const autreJour = frequence === 'mensuelle' && $('select-jour-mois').value === 'autre';
+  $('choix-autre-jour-mois').hidden = !autreJour;
+  $('champ-autre-jour-mois').disabled = !autreJour;
+  $('champ-jour-annee').disabled = frequence !== 'annuelle';
+}
+
+function mettreAJourJourAnnuel() {
+  const mois = Number($('select-mois-annee').value);
+  $('champ-jour-annee').max = String(new Date(2024, mois + 1, 0).getDate());
 }
 
 function regleAbonnement(abonnement) {
@@ -1996,37 +2005,42 @@ function regleFormulaireAbonnement() {
     return { frequence, jourSemaine: Number($('select-jour-semaine').value) };
   }
   if (frequence === 'annuelle') {
-    return { frequence, jourMois: Number($('select-jour-annee').value),
+    return { frequence, jourMois: Number($('champ-jour-annee').value),
       moisAnnee: Number($('select-mois-annee').value) };
   }
   const choix = $('select-jour-mois').value;
   return choix === 'dernier' || choix === 'avant-dernier'
     ? { frequence, jourFinMois: choix === 'dernier' ? 0 : 1 }
-    : { frequence, jourMois: Number(choix) };
+    : { frequence, jourMois: Number(choix === 'autre' ? $('champ-autre-jour-mois').value : choix) };
 }
 
 function preparerChoixAbonnement(abonnement) {
   const selectMois = $('select-jour-mois');
   selectMois.replaceChildren();
-  for (let jour = 1; jour <= 28; jour++) selectMois.appendChild(new Option(String(jour), String(jour)));
+  const joursCourants = [1, 5, 10, 15, 20, 25];
+  for (const jour of joursCourants) selectMois.appendChild(new Option(String(jour), String(jour)));
   const regle = abonnement ? regleAbonnement(abonnement) : null;
   if (regle && regle.frequence === 'mensuelle' && regle.jourMois > 28) {
     selectMois.appendChild(new Option(regle.jourMois + ' (récurrent existant)', String(regle.jourMois)));
   }
-  selectMois.appendChild(new Option('Dernier jour du mois', 'dernier'));
+  selectMois.appendChild(new Option('Autre jour', 'autre'));
   selectMois.appendChild(new Option('Avant-dernier jour du mois', 'avant-dernier'));
+  selectMois.appendChild(new Option('Dernier jour du mois', 'dernier'));
   if (regle) {
     $('select-frequence-abonnement').value = regle.frequence;
     if (regle.frequence === 'hebdomadaire') $('select-jour-semaine').value = String(regle.jourSemaine);
     if (regle.frequence === 'mensuelle') {
       selectMois.value = regle.jourFinMois === 0 ? 'dernier' :
-        regle.jourFinMois === 1 ? 'avant-dernier' : String(regle.jourMois);
+        regle.jourFinMois === 1 ? 'avant-dernier' :
+        joursCourants.includes(regle.jourMois) || regle.jourMois > 28 ? String(regle.jourMois) : 'autre';
+      if (selectMois.value === 'autre') $('champ-autre-jour-mois').value = String(regle.jourMois);
     }
     if (regle.frequence === 'annuelle') {
-      $('select-jour-annee').value = String(regle.jourMois);
       $('select-mois-annee').value = String(regle.moisAnnee);
+      $('champ-jour-annee').value = String(regle.jourMois);
     }
   }
+  mettreAJourJourAnnuel();
   mettreAJourChoixFrequence();
 }
 
@@ -3317,6 +3331,8 @@ function demarrer() {
     bouton.addEventListener('click', () => ouvrirFormulaireAbonnement(bouton.dataset.ajoutAbonnement));
   }
   $('select-frequence-abonnement').addEventListener('change', mettreAJourChoixFrequence);
+  $('select-jour-mois').addEventListener('change', mettreAJourChoixFrequence);
+  $('select-mois-annee').addEventListener('change', mettreAJourJourAnnuel);
   $('form-abonnement').addEventListener('submit', (e) => {
     e.preventDefault();
     const nom = $('champ-nom-abonnement').value.trim();
@@ -3508,9 +3524,6 @@ function demarrer() {
   enregistrerEcheancesArrivees();
   mettreAJourFormulaireSoldeInitial();
   $('select-horizon-projection').value = String(horizonProjection);
-  for (let jour = 1; jour <= 31; jour++) {
-    $('select-jour-annee').appendChild(new Option(String(jour), String(jour)));
-  }
   for (let mois = 0; mois < 12; mois++) {
     const nom = new Date(2024, mois, 1).toLocaleDateString('fr-FR', { month: 'long' });
     $('select-mois-annee').appendChild(new Option(nom, String(mois)));

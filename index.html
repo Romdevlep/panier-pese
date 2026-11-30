@@ -258,12 +258,18 @@
             <div id="choix-jour-mois">
               <label for="select-jour-mois">Le</label>
               <select id="select-jour-mois"></select>
+              <div id="choix-autre-jour-mois" hidden>
+                <label for="champ-autre-jour-mois">Jour du mois (1 à 28)</label>
+                <input id="champ-autre-jour-mois" type="number" inputmode="numeric"
+                       min="1" max="28" step="1" required disabled>
+              </div>
             </div>
             <div id="choix-date-annuelle" hidden>
-              <label for="select-jour-annee">Le</label>
-              <select id="select-jour-annee"></select>
               <label for="select-mois-annee">Mois</label>
               <select id="select-mois-annee"></select>
+              <label for="champ-jour-annee">Jour</label>
+              <input id="champ-jour-annee" type="number" inputmode="numeric"
+                     min="1" max="31" step="1" value="1" required disabled>
               <p class="info">Le 29 février est reporté au 28 février les années non bissextiles.</p>
             </div>
             <button type="submit" id="bouton-valider-abonnement" class="bouton">Créer le récurrent</button>
