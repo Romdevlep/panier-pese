@@ -10,8 +10,6 @@ const $ = (id) => document.getElementById(id);
 
 /* ---------- 1. CONSTANTES ---------- */
 
-const CLE_DEPENSES       = 'pp_depenses';
-const CLE_CATEGORIES     = 'pp_categories';
 const CLE_SAUVEGARDE     = 'pp_sauvegarde';
 const CLE_SAUVEGARDE_PRECEDENTE = 'pp_sauvegarde_precedente';
 const VERSION_SAUVEGARDE = 1;
@@ -22,18 +20,6 @@ const CLE_DERNIER_EXPORT = 'pp_dernier_export';
 const CLE_PREF_MOIS      = 'pp_pref_mois';
 const CLE_PREF_ACCUEIL   = 'pp_pref_accueil';
 const CLE_AIDE_TICKET    = 'pp_aide_ticket_vue';
-const CLE_TICKETS        = 'pp_tickets';
-const CLE_LISTE_COURSES  = 'pp_liste_courses';
-const CLE_LABELS         = 'pp_labels';
-const CLE_REVENUS        = 'pp_revenus';
-const CLE_CATEGORIES_REVENUS = 'pp_categories_revenus';
-const CLE_ABONNEMENTS    = 'pp_abonnements';
-const CLE_SOLDE_INITIAL  = 'pp_solde_initial';
-const CLE_DATE_SOLDE_INITIAL = 'pp_date_solde_initial';
-const CLE_SOLDE_INITIAL_VERROUILLE = 'pp_solde_initial_verrouille';
-const CLE_HORIZON_PROJECTION = 'pp_horizon_projection';
-const CLE_ANCIEN_REVENU_MOYEN = 'pp_revenu_moyen_test';
-const CLE_PALETTE_SEMANTIQUE = 'pp_palette_semantique_v1';
 const CLE_ROTATION_LOGO = 'pp_rotation_logo';
 const HORIZON_PAR_DEFAUT = 3;
 const LOGOS_ACCUEIL = [
@@ -674,8 +660,8 @@ function afficherErreurSauvegarde(erreur) {
 }
 
 function chargerDepuisStockage() {
-  // La sauvegarde en enveloppe est la source canonique ; les clés séparées
-  // ne sont consultées qu'en absence de sauvegarde valide pour migrer l'existant.
+  // La sauvegarde en enveloppe est la seule source ; sans sauvegarde valide,
+  // l'application repart d'un état vide (catégories de départ recréées plus bas).
   const texteSauvegarde = localStorage.getItem(CLE_SAUVEGARDE);
   const enveloppe = lireEnveloppeSauvegarde(texteSauvegarde);
   const textePrecedent = localStorage.getItem(CLE_SAUVEGARDE_PRECEDENTE);
@@ -688,80 +674,26 @@ function chargerDepuisStockage() {
     sauvegardePrecedenteConnue = textePrecedent;
     console.warn('Sauvegarde principale invalide : restauration de la version précédente.');
   } else {
-    const lireTableau = (cle) => {
-      const valeur = localStorage.getItem(cle);
-      if (valeur === null) return [];
-      try {
-        const resultat = JSON.parse(valeur);
-        return Array.isArray(resultat) ? resultat : [];
-      } catch {
-        return [];
-      }
-    };
-    depenses = lireTableau(CLE_DEPENSES);
-    revenus = lireTableau(CLE_REVENUS);
-    categories = lireTableau(CLE_CATEGORIES);
-    categoriesRevenus = lireTableau(CLE_CATEGORIES_REVENUS);
-    abonnements = lireTableau(CLE_ABONNEMENTS).filter(abonnementValide);
-    tickets = lireTableau(CLE_TICKETS);
-    listeCourses = lireTableau(CLE_LISTE_COURSES)
-      .filter((produit) => produit && typeof produit.id === 'string' &&
-        typeof produit.libelle === 'string' && typeof produit.quantite === 'string' &&
-        typeof produit.achete === 'boolean');
-    labels = lireTableau(CLE_LABELS);
-    const soldeEnregistre = Number(localStorage.getItem(CLE_SOLDE_INITIAL));
-    soldeInitial = montantCentimesValide(soldeEnregistre, true) ? soldeEnregistre : 0;
-    const dateSoldeEnregistree = localStorage.getItem(CLE_DATE_SOLDE_INITIAL);
-    dateSoldeInitial = dateValide(dateSoldeEnregistree) && dateSoldeEnregistree <= dateLocale()
-      ? dateSoldeEnregistree : dateLocale();
-    const verrouSoldeEnregistre = localStorage.getItem(CLE_SOLDE_INITIAL_VERROUILLE);
-    soldeInitialVerrouille = verrouSoldeEnregistre === null
-      ? localStorage.getItem(CLE_SOLDE_INITIAL) !== null
-      : verrouSoldeEnregistre === 'true';
-    if (soldeInitialVerrouille && !montantCentimesValide(soldeInitial)) {
-      soldeInitial = 0;
-      soldeInitialVerrouille = false;
-    }
-    const horizonValeur = localStorage.getItem(CLE_HORIZON_PROJECTION);
-    const horizonEnregistre = horizonValeur === null ? NaN : Number(horizonValeur);
-    horizonProjection = normaliserHorizonProjection(horizonEnregistre);
+    appliquerDonneesSauvegarde({
+      depenses: [], revenus: [], categories: [], categoriesRevenus: [],
+      abonnements: [], tickets: [], listeCourses: [], labels: [],
+      soldeInitial: 0, dateSoldeInitial: dateLocale(), soldeInitialVerrouille: false,
+      horizonProjection: HORIZON_PAR_DEFAUT,
+    });
     sauvegardePrecedenteConnue = texteSauvegarde;
   }
 
-  if (!donneesSauvegardeValides(donneesSauvegardeCourante())) {
-    console.error('Données locales invalides ; les valeurs incorrectes ont été écartées.');
-    depenses = depenses.filter((item) => item && operationStockeeValide(item));
-    revenus = revenus.filter((item) => item && operationStockeeValide(item));
-    categories = categories.filter((item) => item && categorieStockeeValide(item));
-    categoriesRevenus = categoriesRevenus.filter((item) => item && categorieStockeeValide(item));
-    abonnements = abonnements.filter(abonnementValide);
-    tickets = tickets.filter((item) => item && ticketStockeValide(item));
-    listeCourses = listeCourses.filter((item) => item && produitStockeValide(item));
-    labels = labels.filter((item) => item && categorieStockeeValide(item));
-    if (!montantCentimesValide(soldeInitial, true)) soldeInitial = 0;
-    if (soldeInitialVerrouille && !montantCentimesValide(soldeInitial)) {
-      soldeInitial = 0;
-      soldeInitialVerrouille = false;
-    }
-    if (!dateValide(dateSoldeInitial)) dateSoldeInitial = dateLocale();
-    if (typeof soldeInitialVerrouille !== 'boolean') soldeInitialVerrouille = false;
-    horizonProjection = normaliserHorizonProjection(horizonProjection);
-  }
-  const paletteSemantiqueAppliquee =
-    enveloppe !== null || localStorage.getItem(CLE_PALETTE_SEMANTIQUE) === '1';
-  let paletteMigree = false;
+  let modifie = false;
   if (labels.length === 0) {
     labels = LABELS_DEPART.map((nom, i) => ({
       id: nouvelId(), nom, couleur: couleurLabelParDefaut(nom, i), archivee: false,
     }));
+    modifie = true;
   }
   labels.forEach((label, i) => {
-    delete label.suiviEvolution;
-    const ancienneCouleur = PALETTE_LABELS[i % PALETTE_LABELS.length];
-    if (!label.couleur ||
-        (!paletteSemantiqueAppliquee && label.couleur === ancienneCouleur)) {
+    if (!label.couleur) {
       label.couleur = couleurLabelParDefaut(label.nom, i);
-      paletteMigree = true;
+      modifie = true;
     }
   });
 
@@ -770,22 +702,21 @@ function chargerDepuisStockage() {
     categories = CATEGORIES_DEPART.map((c) => ({
       id: nouvelId(), nom: c.nom, archivee: false,
     }));
+    modifie = true;
   }
   if (categoriesRevenus.length === 0) {
     categoriesRevenus = CATEGORIES_REVENUS_DEPART.map((nom) => ({
       id: nouvelId(), nom, archivee: false,
     }));
+    modifie = true;
   }
   categories.forEach((c, i) => {
-    delete c.groupe;
-    const ancienneCouleur = PALETTE_CATEGORIES[i % PALETTE_CATEGORIES.length];
-    if (!c.couleur ||
-        (!paletteSemantiqueAppliquee && c.couleur === ancienneCouleur)) {
+    if (!c.couleur) {
       c.couleur = couleurCategorieParDefaut(c.nom, i);
-      paletteMigree = true;
+      modifie = true;
     }
   });
-  if (paletteMigree || !paletteSemantiqueAppliquee) sauvegarder();
+  if (modifie) sauvegarder();
 }
 
 function sauvegarder() {
@@ -1877,8 +1808,7 @@ function enregistrerEcheancesArrivees() {
         collection.push({
           id: nouvelId(), date, montant: abonnement.montant,
           categorieId: abonnement.categorieId, note: abonnement.nom,
-          source: abonnement.source === SOURCE_DEMO
-            ? SOURCE_DEMO : abonnement.source === 'test' ? 'test' : 'abonnement',
+          source: abonnement.source === SOURCE_DEMO ? SOURCE_DEMO : 'abonnement',
           abonnementId: abonnement.id, creeLe: new Date().toISOString(),
         });
       }
@@ -2634,10 +2564,8 @@ async function importerJSON(fichier) {
             !optionBoolValide(categorie, 'archivee') ||
             !optionBoolValide(categorie, 'suiviEvolution') ||
             (categorie.couleur !== undefined && !couleurValide(categorie.couleur))) return null;
-        // Les anciens exports peuvent encore contenir un « groupe » : on l'ignore.
-        const { groupe, ...categorieSansGroupe } = categorie;
         return {
-          ...categorieSansGroupe,
+          ...categorie,
           nom: categorie.nom.trim(),
           couleur: categorie.couleur ||
             couleurCategorieParDefaut(categorie.nom.trim(), index),
@@ -2700,14 +2628,12 @@ async function importerJSON(fichier) {
               !texteNonVide(label.id) || !texteNonVide(label.nom) ||
               !optionBoolValide(label, 'archivee') ||
               (label.couleur !== undefined && !couleurValide(label.couleur))) return null;
-          const valeur = {
+          return {
             ...label,
             nom: label.nom.trim(),
             couleur: label.couleur || couleurLabelParDefaut(label.nom.trim(), index),
             archivee: label.archivee ?? false,
           };
-          delete valeur.suiviEvolution;
-          return valeur;
         });
     const idsLabels = new Set(labelsValides.map((label) => label.id));
     const depensesAvecReferences = depensesCandidates.filter((depense) => {
@@ -2979,18 +2905,6 @@ function installerJeuDeTest() {
       formaterEuros(SALAIRE_TEST_CENTIMES) + '.')) return;
 
   // 1. Efface les données budgétaires.
-  localStorage.removeItem(CLE_DEPENSES);
-  localStorage.removeItem(CLE_CATEGORIES);
-  localStorage.removeItem(CLE_REVENUS);
-  localStorage.removeItem(CLE_CATEGORIES_REVENUS);
-  localStorage.removeItem(CLE_ABONNEMENTS);
-  localStorage.removeItem(CLE_SOLDE_INITIAL);
-  localStorage.removeItem(CLE_DATE_SOLDE_INITIAL);
-  localStorage.removeItem(CLE_SOLDE_INITIAL_VERROUILLE);
-  localStorage.removeItem(CLE_HORIZON_PROJECTION);
-  localStorage.removeItem(CLE_TICKETS);
-  localStorage.removeItem(CLE_LISTE_COURSES);
-  localStorage.removeItem(CLE_LABELS);
   localStorage.removeItem(CLE_SAUVEGARDE);
   localStorage.removeItem(CLE_SAUVEGARDE_PRECEDENTE);
   localStorage.removeItem(CLE_DERNIER_EXPORT);
@@ -3131,18 +3045,15 @@ function installerJeuDeTest() {
   afficherOnglet('historique');
 }
 
-// Les anciennes lignes de tickets marquées "test" sont ambiguës : la
-// simulation manuelle les marquait aussi ainsi, donc on les préserve.
 function purgerDonneesTest() {
   const avantDepenses = depenses.length;
   const avantRevenus = revenus.length;
   const avantTickets = tickets.length;
   const avantAbonnements = abonnements.length;
-  depenses = depenses.filter((d) =>
-    d.source !== SOURCE_DEMO && !(d.source === 'test' && !d.ticketId));
-  revenus = revenus.filter((r) => r.source !== SOURCE_DEMO && r.source !== 'test');
+  depenses = depenses.filter((d) => d.source !== SOURCE_DEMO);
+  revenus = revenus.filter((r) => r.source !== SOURCE_DEMO);
   tickets = tickets.filter((t) => t.source !== SOURCE_DEMO);
-  abonnements = abonnements.filter((a) => a.source !== SOURCE_DEMO && a.source !== 'test');
+  abonnements = abonnements.filter((a) => a.source !== SOURCE_DEMO);
   const retirees = avantDepenses !== depenses.length || avantRevenus !== revenus.length ||
     avantTickets !== tickets.length || avantAbonnements !== abonnements.length;
   if (!retirees) return;
@@ -3963,19 +3874,6 @@ function demarrer() {
   $('bouton-reinit').addEventListener('click', () => {
     if (!confirm('Effacer TOUTES les données de ce navigateur ?')) return;
     if (!confirm('Dernière confirmation : cette action est irréversible (sauf export préalable).')) return;
-    localStorage.removeItem(CLE_DEPENSES);
-    localStorage.removeItem(CLE_CATEGORIES);
-    localStorage.removeItem(CLE_REVENUS);
-    localStorage.removeItem(CLE_CATEGORIES_REVENUS);
-    localStorage.removeItem(CLE_ABONNEMENTS);
-    localStorage.removeItem(CLE_SOLDE_INITIAL);
-    localStorage.removeItem(CLE_DATE_SOLDE_INITIAL);
-    localStorage.removeItem(CLE_SOLDE_INITIAL_VERROUILLE);
-    localStorage.removeItem(CLE_HORIZON_PROJECTION);
-    localStorage.removeItem(CLE_ANCIEN_REVENU_MOYEN);
-    localStorage.removeItem(CLE_TICKETS);
-    localStorage.removeItem(CLE_LISTE_COURSES);
-    localStorage.removeItem(CLE_LABELS);
     localStorage.removeItem(CLE_SAUVEGARDE);
     localStorage.removeItem(CLE_SAUVEGARDE_PRECEDENTE);
     localStorage.removeItem(CLE_DERNIER_EXPORT);

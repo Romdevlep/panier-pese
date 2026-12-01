@@ -386,30 +386,20 @@ test('un import partiellement invalide ne garde que les éléments valides et ra
   assert.equal(exec('tickets.length'), 0);
 });
 
-test('importe un ancien fichier en ignorant le champ « groupe » des catégories', async () => {
-  const { exec } = application();
-  exec('sauvegarder = () => true; rafraichirTout = () => {};');
-  const donnees = { categories: [{ id: 'c1', nom: 'Courses', groupe: 'Alimentation' }], depenses: [] };
-  exec(`globalThis.fichier = ${JSON.stringify(JSON.stringify(donnees))}`);
-  await exec('importerJSON({text: async () => fichier})');
-  assert.equal(exec('categories.length'), 1);
-  assert.equal(exec("'groupe' in categories[0]"), false);
-  assert.equal(exec('couleurCategorie(categories[0]) === categories[0].couleur'), true);
-});
-
-test('retire le champ « groupe » des anciennes catégories au chargement', () => {
-  const stockage = new Map([['pp_sauvegarde', JSON.stringify({
-    version: 1,
-    donnees: {
-      depenses: [], revenus: [], categoriesRevenus: [], abonnements: [], tickets: [],
-      listeCourses: [], labels: [], soldeInitial: 0, dateSoldeInitial: '2026-03-01',
-      soldeInitialVerrouille: false, horizonProjection: 3,
-      categories: [{ id: 'c1', nom: 'Courses', couleur: '#123456', groupe: 'Alimentation' }],
-    },
-  })]]);
+test('sans sauvegarde valide, le chargement repart d’un état vide avec les catégories de départ', () => {
+  const stockage = new Map([['pp_depenses', '[{"id":"ancien"}]']]);
   const { exec } = application([2026, 2, 31], stockage);
-  exec('chargerDepuisStockage()');
-  assert.equal(exec("categories.some((c) => 'groupe' in c)"), false);
+  exec(`
+    depenses = [{id:'d', date:'2026-03-01', montant:100, categorieId:'c'}];
+    soldeInitial = 5000; soldeInitialVerrouille = true; horizonProjection = 9;
+    chargerDepuisStockage();
+  `);
+  assert.equal(exec('depenses.length + revenus.length + tickets.length'), 0);
+  assert.equal(exec('soldeInitial'), 0);
+  assert.equal(exec('soldeInitialVerrouille'), false);
+  assert.equal(exec('horizonProjection'), 3);
+  assert.equal(exec('categories.length > 0 && labels.length > 0 && categoriesRevenus.length > 0'), true);
+  assert.equal(JSON.parse(stockage.get('pp_sauvegarde')).donnees.categories.length, exec('categories.length'));
 });
 
 test('la saisie propose l’abandon vers son origine, sauf pendant une modification', () => {

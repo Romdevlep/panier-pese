@@ -227,20 +227,18 @@ test('distingue tickets simulés des données de démonstration et protège les 
   exec(`
     tickets = [
       {id:'demo', source:'demo', magasin:'Demo', date:'2026-03-01', lignes:[]},
-      {id:'ancien', source:'test', magasin:'Ancien ticket', date:'2026-03-01', lignes:[]},
       {id:'simule', source:'simulation', magasin:'Simulé', date:'2026-03-01', lignes:[]}
     ];
     depenses = [
       {id:'demo-exp', source:'demo'},
-      {id:'legacy-exp', source:'test', ticketId:'ancien'},
-      {id:'legacy-loose', source:'test'}
+      {id:'simule-exp', source:'simulation', ticketId:'simule'}
     ];
     revenus = [{id:'demo-revenu', source:'demo'}];
     abonnements = [{id:'demo-recurrent', source:'demo'}];
     purgerDonneesTest();
   `);
-  assert.equal(exec("tickets.map((ticket) => ticket.id).join(',')"), 'ancien,simule');
-  assert.equal(exec("depenses.map((depense) => depense.id).join(',')"), 'legacy-exp');
+  assert.equal(exec("tickets.map((ticket) => ticket.id).join(',')"), 'simule');
+  assert.equal(exec("depenses.map((depense) => depense.id).join(',')"), 'simule-exp');
   assert.equal(exec('revenus.length + abonnements.length'), 0);
 });
 

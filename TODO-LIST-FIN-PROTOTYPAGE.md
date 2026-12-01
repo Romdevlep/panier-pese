@@ -260,6 +260,6 @@ Ces fonctions mériteront des commentaires pédagogiques détaillés :
   l'arrivée de la capture/OCR.
 - Les tests des dates, périodes du bilan, projection, import/export JSON,
   imports corrompus et navigation sont dans `tests/prerequis-phase-d.test.js`.
-- Vérifications : 46 tests Node.js, syntaxe JavaScript et hash de cache `app.js`
+- Vérifications : 45 tests Node.js, syntaxe JavaScript et hash de cache `app.js`
   dans `index.html`. Sous Windows avec `core.autocrlf`, le test du hash ne passe
   que si `app.js` est lu avec des fins de ligne LF.
