@@ -181,7 +181,8 @@ Invariants :
   réalisés ;
 - pas de clé étrangère bloquante : une référence orpheline s'affiche
   « (catégorie supprimée) », sans crash ;
-- `source` distingue l'origine (`manuelle`, `abonnement` ou `test`),
+- `source` distingue l'origine (`manuelle`, `abonnement`, `simulation` ou
+  `demo`) ; `test` est conservé pour les anciens enregistrements,
   `ticketId` distingue l'entrée dans un ticket et `abonnementId` rattache une
   échéance enregistrée à son abonnement.
 

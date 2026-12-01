@@ -112,12 +112,12 @@ Une catégorie archivée reste dans l'historique et les répartitions ; elle res
 
 ## Nettoyage du code
 
-- [ ] Supprimer ou remplacer la fonction `montrerToast()` devenue volontairement
+- [x] Supprimer ou remplacer la fonction `montrerToast()` devenue volontairement
       inactive.
-- [ ] Supprimer les appels inutiles laissés depuis l'ancien système de toasts.
-- [ ] Revoir les noms de variables mélangeant `solde`, `balance`, `revenu` et
+- [x] Supprimer les appels inutiles laissés depuis l'ancien système de toasts.
+- [x] Revoir les noms de variables mélangeant `solde`, `balance`, `revenu` et
       `rentrée`.
-- [ ] Garder le terme `abonnement` uniquement dans le modèle interne si
+- [x] Garder le terme `abonnement` uniquement dans le modèle interne si
       l'interface continue d'afficher « Récurrent ».
 - [x] Vérifier que les constantes et textes liés aux tests sont clairement
       isolés du fonctionnement utilisateur.
@@ -178,9 +178,9 @@ Termes retenus :
 - **Récurrent** : libellé utilisateur pour un abonnement.
 - **Suivie** : catégorie proposée dans l'évolution.
 
-Décisions à confirmer :
+Décisions retenues :
 
-- [ ] Remplacer « Acheter » par « Pris » ou « Marquer comme pris » dans la liste
+- [x] Remplacer « Acheter » par « Pris » ou « Marquer comme pris » dans la liste
       de courses, puisqu'aucune dépense n'est créée par cette action.
 - [x] Mettre `README.md` et `CAHIER-DES-CHARGES.md` en accord avec le fait que les
       labels sont désormais toujours suivis.
@@ -243,9 +243,11 @@ Ces fonctions mériteront des commentaires pédagogiques détaillés :
 - La persistance, la validation des montants et l'export CSV de priorité haute
   ainsi que les éléments applicables de priorité importante sont implémentés et
   couverts par des tests ciblés.
+- Le nettoyage ciblé a retiré le toast inactif et ses appels, harmonisé les
+  libellés de courses/récurrents et couvert le parcours de liste de courses.
 - Les tests de montants, de récurrence, de labels suivis, d'export CSV et de
   versionnement des sauvegardes sont présents dans la suite.
 - La gestion des photos et du chevauchement de lignes reste reportée jusqu'à
   l'arrivée de la capture/OCR.
-- Vérifications : suite Node.js complète, syntaxe JavaScript et hash de cache
-  `app.js` dans `index.html`.
+- Vérifications : 26 tests Node.js, syntaxe JavaScript et hash de cache `app.js`
+  dans `index.html`.

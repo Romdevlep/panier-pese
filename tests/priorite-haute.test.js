@@ -207,7 +207,6 @@ test('distingue tickets simulés des données de démonstration et protège les 
     sauvegarder = () => true;
     rafraichirTout = () => {};
     afficherOnglet = () => {};
-    montrerToast = () => {};
     depenses = [];
     revenus = [];
     abonnements = [];
@@ -256,7 +255,6 @@ test('modifier un ticket met à jour son magasin, sa date et ses dépenses liée
     sauvegarder = () => true;
     rafraichirTout = () => {};
     afficherOnglet = () => {};
-    montrerToast = () => {};
     categories = [{id:'c1', nom:'Courses'}];
     tickets = [{id:'t1', magasin:'Ancien magasin', date:'2026-03-01',
       lignes:[{id:'l1', label:'Pain', cents:250, catId:'c1', labels:[]}],
@@ -427,4 +425,32 @@ test('conserve les tickets futurs avec une indication À venir dans l’historiq
     });
   `);
   assert.match(exec('ligneFutur.children[1].children[1].textContent'), /^À venir · /);
+});
+
+test('la liste de courses indique Marquer comme pris sans créer de dépense', () => {
+  const { exec } = application();
+  exec(`
+    const creerElement = () => ({
+      children: [], style: {}, handlers: {},
+      appendChild(element) { this.children.push(element); },
+      setAttribute() {},
+      addEventListener(type, callback) { this.handlers[type] = callback; },
+      classList: {toggle() {}}
+    });
+    const conteneur = creerElement();
+    globalThis.document = {
+      getElementById: (id) => id === 'liste-courses' ? conteneur : creerElement(),
+      createElement: creerElement
+    };
+    globalThis.confirm = () => true;
+    sauvegarder = () => true;
+    listeCourses = [{id:'p1', libelle:'Pommes', quantite:'', achete:false}];
+    depenses = [];
+    rendreListeCourses();
+  `);
+  assert.equal(exec('conteneur.children[1].children[1].textContent'), 'Marquer comme pris');
+  exec("conteneur.children[1].children[1].handlers.click()");
+  assert.equal(exec('listeCourses[0].achete'), true);
+  assert.equal(exec('depenses.length'), 0);
+  assert.equal(exec("typeof montrerToast"), 'undefined');
 });

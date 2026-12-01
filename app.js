@@ -832,8 +832,6 @@ function mettreAJourFormulaireSoldeInitial() {
     : 'Le montant et la date seront verrouillés après enregistrement.';
 }
 
-function montrerToast() {}
-
 /* ---------- 6. NAVIGATION PAR ONGLETS ---------- */
 
 // Chaque écran appartient à un mode ; l'accueil et les réglages n'en ont pas.
@@ -956,16 +954,15 @@ function rendreListeCourses() {
     const valider = document.createElement('button');
     valider.type = 'button';
     valider.className = 'course-validation';
-    valider.textContent = produit.achete ? 'Rétablir' : 'Acheter';
+    valider.textContent = produit.achete ? 'Rétablir' : 'Marquer comme pris';
     valider.setAttribute('aria-label',
-      (produit.achete ? 'Rétablir ' : 'Valider l’achat de ') + produit.libelle);
+      (produit.achete ? 'Rétablir ' : 'Marquer comme pris : ') + produit.libelle);
     valider.addEventListener('click', () => {
       if (!produit.achete &&
-          !confirm('Confirmer l’achat de « ' + produit.libelle + ' » ?')) return;
+          !confirm('Marquer « ' + produit.libelle + ' » comme pris ?')) return;
       produit.achete = !produit.achete;
       sauvegarder();
       rendreListeCourses();
-      montrerToast(produit.achete ? 'Achat confirmé ✔' : 'Produit remis dans la liste');
     });
 
     ligne.appendChild(details);
@@ -983,7 +980,6 @@ function rendreListeCourses() {
     listeCourses = listeCourses.filter((produit) => !produit.achete);
     sauvegarder();
     rendreListeCourses();
-    montrerToast(achetes + ' produit(s) acheté(s) retiré(s) ✔');
   });
   conteneur.appendChild(vider);
 }
@@ -993,14 +989,14 @@ function rendreAccueil() {
   const bornes = bornesMoisCourant();
   const revenusMois = revenuSurPeriode(bornes);
   const depensesMois = totalSurPeriode(bornes);
-  const balance = revenusMois - depensesMois;
+  const balanceMois = revenusMois - depensesMois;
   $('accueil-budget-mois').textContent = prefMois() === 'glissant'
     ? 'Balance ' + libellePeriode(bornes)
     : 'Balance de ' + libelleMois(dateLocale().slice(0, 7));
-  const solde = $('accueil-budget-solde');
-  solde.textContent = formaterSolde(balance);
-  solde.classList.toggle('positif', balance > 0);
-  solde.classList.toggle('negatif', balance < 0);
+  const elementBalance = $('accueil-budget-solde');
+  elementBalance.textContent = formaterSolde(balanceMois);
+  elementBalance.classList.toggle('positif', balanceMois > 0);
+  elementBalance.classList.toggle('negatif', balanceMois < 0);
   $('accueil-budget-revenus').textContent = 'Revenus : ' + formaterEuros(revenusMois);
   $('accueil-budget-depenses').textContent = 'Dépenses : ' + formaterEuros(depensesMois);
 
@@ -1355,7 +1351,6 @@ function supprimerOperation(id, type) {
   afficherTotalMois();
   rendreHistorique();
   rendreBilan();
-  montrerToast(type === 'revenu' ? 'Revenu supprimé' : 'Dépense supprimée');
 }
 
 /* ---------- 9. ONGLET BILAN ---------- */
@@ -2536,7 +2531,6 @@ function exporterJSON() {
   );
   localStorage.setItem(CLE_DERNIER_EXPORT, dateLocale());
   rendreInfoExport();
-  montrerToast('Export JSON téléchargé ✔');
 }
 
 function exporterCSV() {
@@ -2570,7 +2564,6 @@ function exporterCSV() {
     new Blob(['\ufeff' + lignes.join('\r\n')], { type: 'text/csv;charset=utf-8' }),
     'panier-pese-' + dateLocale() + '.csv'
   );
-  montrerToast('Export CSV téléchargé ✔');
 }
 
 async function importerJSON(fichier) {
@@ -2920,9 +2913,6 @@ async function importerJSON(fichier) {
       return;
     }
     rafraichirTout();
-    montrerToast('Import réussi : ' + depenses.length + ' dépenses, ' +
-      revenus.length + ' revenus, ' + abonnements.length +
-      ' récurrents et ' + listeCourses.length + ' produits ✔');
   } catch {
     alert('Fichier illisible ou format inattendu.');
   }
@@ -3129,10 +3119,6 @@ function installerJeuDeTest() {
   sauvegarder();
   rafraichirTout();
   afficherOnglet('historique');
-  const depensesUnitaires = depenses.filter((depense) => !depense.ticketId).length;
-  montrerToast('Jeu installé : ' + depensesUnitaires + ' dépenses unitaires, ' +
-    tickets.length + ' tickets, ' + revenus.length + ' revenus et ' +
-    abonnements.length + ' abonnements ✔');
 }
 
 // Les anciennes lignes de tickets marquées "test" sont ambiguës : la
@@ -3149,10 +3135,9 @@ function purgerDonneesTest() {
   abonnements = abonnements.filter((a) => a.source !== SOURCE_DEMO && a.source !== 'test');
   const retirees = avantDepenses !== depenses.length || avantRevenus !== revenus.length ||
     avantTickets !== tickets.length || avantAbonnements !== abonnements.length;
-  if (!retirees) { montrerToast('Aucune donnée de test à retirer'); return; }
+  if (!retirees) return;
   sauvegarder();
   rafraichirTout();
-  montrerToast('Données de test retirées');
 }
 
 /* ====== fin outils de test — À RETIRER ====== */
@@ -3530,7 +3515,6 @@ function validerTicketSimule() {
   }
   sauvegarder();
   rafraichirTout();
-  montrerToast('Ticket enregistré : ' + totaux.size + ' dépense(s) ✔');
   afficherOnglet('historique');
 }
 
@@ -3697,7 +3681,6 @@ function demarrer() {
     peuplerSelectCategories();
     rendreChips();
     afficherOnglet(type === 'label' ? 'reglages-labels' : 'reglages-categories');
-    montrerToast('Modification enregistrée ✔');
   });
 
   // — Saisie
@@ -3728,7 +3711,6 @@ function demarrer() {
       sauvegarder();
       afficherTotalMois();
       terminerEdition(false);
-      montrerToast(type === 'revenu' ? 'Revenu modifié ✔' : 'Dépense modifiée ✔');
       afficherOnglet('historique');
     } else {
       collection.push({
@@ -3777,14 +3759,12 @@ function demarrer() {
     $('champ-quantite-course').value = '1';
     rendreListeCourses();
     $('champ-produit-course').focus();
-    montrerToast('Produit ajouté à la liste ✔');
   });
 
   // — Réglages : formulaire d'ajout de catégorie
   $('select-pref-accueil').value = prefAccueil();
   $('select-pref-accueil').addEventListener('change', function () {
     localStorage.setItem(CLE_PREF_ACCUEIL, this.value);
-    montrerToast('Page d’accueil enregistrée ✔');
   });
   $('select-horizon-projection').value = String(horizonProjection);
   $('select-horizon-projection').addEventListener('change', function () {
@@ -3816,7 +3796,6 @@ function demarrer() {
     sauvegarder();
     mettreAJourFormulaireSoldeInitial();
     rendreProjection();
-    montrerToast('Solde de départ enregistré et verrouillé ✔');
   });
   $('bouton-modifier-solde').addEventListener('click', () => {
     if (!soldeInitialVerrouille) return;
@@ -3868,7 +3847,6 @@ function demarrer() {
     peuplerSelectCategories();
     rendreChips();
     rendreReglages();
-    montrerToast('Catégorie ajoutée ✔');
   });
 
   $('form-categorie-revenu').addEventListener('submit', (e) => {
@@ -3883,7 +3861,6 @@ function demarrer() {
     $('champ-nom-categorie-revenu').value = '';
     sauvegarder();
     rafraichirTout();
-    montrerToast('Catégorie de revenu ajoutée ✔');
   });
 
   for (const bouton of document.querySelectorAll('[data-ajout-abonnement]')) {
@@ -3899,7 +3876,7 @@ function demarrer() {
     const type = typeAbonnementEnCours;
     const categorieId = $('select-categorie-abonnement').value;
     if (!nom || montant === null || !categorieId) {
-      alert('Complète tous les champs de l’abonnement.');
+      alert('Complète tous les champs du récurrent.');
       return;
     }
     const recurrent = editionAbonnement
@@ -3940,7 +3917,6 @@ function demarrer() {
     sauvegarder();
     annulerEditionAbonnement();
     rafraichirTout();
-    montrerToast(recurrent ? 'Récurrent modifié ✔' : 'Récurrent ajouté ✔');
   });
   $('bouton-annuler-edition-abonnement').addEventListener('click', annulerEditionAbonnement);
 
@@ -3961,7 +3937,6 @@ function demarrer() {
     sauvegarder();
     $('bouton-annuler-label').click();
     rendreListeLabels();
-    montrerToast('Label ajouté ✔');
   });
 
   // — Sauvegarde / restauration
@@ -3996,7 +3971,6 @@ function demarrer() {
     categorieChoisie = null;
     rafraichirTout();
     terminerEdition(false);
-    montrerToast('Données effacées — catégories de départ recréées');
   });
 
   // — Bilan : sélecteur de période
@@ -4043,7 +4017,6 @@ function demarrer() {
     localStorage.setItem(CLE_PREF_MOIS, this.value);
     afficherTotalMois();
     rendreBilan();
-    montrerToast('Préférence enregistrée ✔');
   });
 
   // — Outils de test (À RETIRER en version finale)
@@ -4082,7 +4055,6 @@ function demarrer() {
     depenses = depenses.filter((d) => d.ticketId !== simuTicketEnEdition);
     sauvegarder();
     rafraichirTout();
-    montrerToast('Ticket supprimé');
     afficherOnglet('historique');
   });
 

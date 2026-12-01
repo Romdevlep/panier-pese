@@ -18,9 +18,6 @@ function chargerDepuisStockage() { /* ... */ }
 // Enregistre une enveloppe versionnée sous une clé unique et conserve la précédente.
 function sauvegarder() { /* ... */ }
 
-// Affiche un message temporaire et remplace, le cas échéant, le toast précédent.
-function montrerToast(message) { /* ... */ }
-
 // Rend les boutons de sélection rapide des catégories les plus utilisées.
 function rendreChips() { /* ... */ }
 
