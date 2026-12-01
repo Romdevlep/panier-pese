@@ -126,14 +126,20 @@ Une catégorie archivée reste dans l'historique et les répartitions ; elle res
 
 ### Avant de terminer la phase C
 
-- [ ] Réaliser une relecture légère sans grande refactorisation.
-- [ ] Renommer les variables ou fonctions dont le rôle est ambigu.
-- [ ] Supprimer le code mort et les branches temporaires devenues inutiles.
-- [ ] Extraire seulement les petits calculs et helpers vraiment réutilisés.
-- [ ] Ajouter des commentaires pédagogiques sur les notions déjà stabilisées.
-- [ ] Éviter de déplacer massivement du code tant que le stockage et les tickets
+- [x] Réaliser une relecture légère sans grande refactorisation.
+- [x] Renommer les variables ou fonctions dont le rôle est ambigu.
+- [x] Supprimer le code mort et les branches temporaires devenues inutiles.
+- [x] Extraire seulement les petits calculs et helpers vraiment réutilisés.
+- [x] Ajouter des commentaires pédagogiques sur les notions déjà stabilisées.
+- [x] Éviter de déplacer massivement du code tant que le stockage et les tickets
       évoluent encore.
-- [ ] Faire accompagner chaque nettoyage important par un test de non-régression.
+- [x] Faire accompagner chaque nettoyage important par un test de non-régression.
+
+Relecture effectuée sans déplacement de modules. Les wrappers non utilisés ont
+été supprimés, `bornesMoisGlissant()` corrige un nom ambigu/mal orthographié,
+et les calculs stables de solde, périodes, évolution, récurrences, projection,
+navigation, import et tickets reçoivent des commentaires d'intention. Aucun
+nouveau helper de calcul n'était justifié par un usage réellement partagé.
 
 ### Pendant la phase D
 
@@ -249,5 +255,5 @@ Ces fonctions mériteront des commentaires pédagogiques détaillés :
   versionnement des sauvegardes sont présents dans la suite.
 - La gestion des photos et du chevauchement de lignes reste reportée jusqu'à
   l'arrivée de la capture/OCR.
-- Vérifications : 26 tests Node.js, syntaxe JavaScript et hash de cache `app.js`
+- Vérifications : 29 tests Node.js, syntaxe JavaScript et hash de cache `app.js`
   dans `index.html`.

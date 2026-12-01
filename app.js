@@ -327,7 +327,7 @@ function bornesMoisCalendaire(mois) {
 
 // Mois glissant : du même jour du mois précédent (inclus) à aujourd'hui.
 // Si le mois précédent est plus court (31 → 28/30), on borne à son dernier jour.
-function bornesMoisGlignant() {
+function bornesMoisGlissant() {
   const auj = new Date();
   const debut = new Date(auj.getFullYear(), auj.getMonth() - 1, auj.getDate());
   if (debut.getDate() !== auj.getDate()) debut.setDate(0);
@@ -337,7 +337,7 @@ function bornesMoisGlignant() {
 // Bornes du « mois en cours », selon la préférence des Réglages.
 function bornesMoisCourant() {
   return prefMois() === 'glissant'
-    ? bornesMoisGlignant()
+    ? bornesMoisGlissant()
     : bornesMoisCalendaire(dateLocale().slice(0, 7));
 }
 
@@ -372,6 +372,8 @@ function dateMaxProjection() {
 }
 
 function soldeActuel() {
+  // Le solde initial est pris en fin de date : seules les opérations des jours
+  // strictement suivants, jusqu'à aujourd'hui inclus, modifient ce montant.
   const aujourdHui = dateLocale();
   let solde = soldeInitial;
   for (const depense of depenses) {
@@ -690,6 +692,8 @@ function afficherErreurSauvegarde(erreur) {
 }
 
 function chargerDepuisStockage() {
+  // La sauvegarde en enveloppe est la source canonique ; les clés séparées
+  // ne sont consultées qu'en absence de sauvegarde valide pour migrer l'existant.
   const texteSauvegarde = localStorage.getItem(CLE_SAUVEGARDE);
   const enveloppe = lireEnveloppeSauvegarde(texteSauvegarde);
   const textePrecedent = localStorage.getItem(CLE_SAUVEGARDE_PRECEDENTE);
@@ -803,6 +807,8 @@ function chargerDepuisStockage() {
 
 function sauvegarder() {
   try {
+    // Une seule clé contient tout l'état : localStorage remplace cette valeur
+    // d'un bloc, ce qui évite de mélanger des versions de collections différentes.
     const enveloppe = JSON.stringify({
       version: VERSION_SAUVEGARDE,
       donnees: donneesSauvegardeCourante(),
@@ -848,6 +854,8 @@ let dernierOngletBudget = null;
 let dernierOngletCourses = 'liste-courses';
 
 function afficherOnglet(nom) {
+  // Garder le dernier sous-onglet de chaque mode permet de quitter puis
+  // reprendre Courses ou Budget sans imposer un écran de départ fixe.
   if (!ONGLET_REGLAGES.has(nom)) ongletAvantReglages = nom;
   const mode = MODE_PAR_ONGLET[nom] || null;
   if (mode === 'budget') dernierOngletBudget = nom;
@@ -1128,7 +1136,8 @@ function terminerEdition(avecFocus) {
   if (avecFocus) $('champ-montant').focus();
 }
 
-// Abandonner une modification ramène à la fiche de l'opération, sans rien enregistrer.
+// terminerEdition restaure d'abord le formulaire ; rouvrir ensuite la fiche
+// relit l'objet original, car les champs de modification sont une copie.
 function annulerModificationOperation() {
   const id = editionEnCours;
   const type = editionType;
@@ -1178,8 +1187,6 @@ function modifierOperation(id, type) {
   $('bouton-annuler').hidden = false;
   afficherOnglet('saisir');
 }
-
-function modifierDepense(id) { modifierOperation(id, 'depense'); }
 
 // Total affiché sous le titre : suit la préférence calendaire / glissant.
 function afficherTotalMois() {
@@ -1237,8 +1244,6 @@ function construireLigneOperation(d, type) {
   ligne.addEventListener('click', () => ouvrirFicheOperation(d.id, type));
   return ligne;
 }
-
-function construireLigneDepense(d) { return construireLigneOperation(d, 'depense'); }
 
 function rendreHistorique() {
   const recherche = normaliser($('champ-recherche').value);
@@ -1335,10 +1340,6 @@ function construireLigneTicket(t) {
   ligne.appendChild(montant);
   ligne.addEventListener('click', () => ouvrirFicheTicket(t.id));
   return ligne;
-}
-
-function supprimerDepense(id) {
-  supprimerOperation(id, 'depense');
 }
 
 function supprimerOperation(id, type) {
@@ -1544,7 +1545,8 @@ let bilanMoisFin = dateLocale().slice(0, 7);   // sélecteur « plage » fin
 let bilanPerimetre = 'non-suivies';
 let bilanEvolutionDuree = '6';
 
-// Bornes effectivement utilisées selon le mode.
+// Les mois choisis sont calendaires ; seul « Ce mois-ci » suit le réglage
+// calendaire/glissant. Une plage inclut ses deux bornes.
 function bornesBilan() {
   switch (bilanMode) {
     case 'un-mois': return bornesMoisCalendaire(bilanMois); // un mois précis = TOUJOURS calendaire
@@ -1555,6 +1557,8 @@ function bornesBilan() {
 }
 
 function totalMoisEvolution(mois) {
+  // Le graphique s'arrête à aujourd'hui et exclut les dépenses agrégées
+  // d'un ticket pour ne pas compter ses lignes une seconde fois.
   if (bilanPerimetre === 'tout') {
     return depenses
       .filter((d) => d.date.slice(0, 7) === mois && d.date <= dateLocale())
@@ -1860,6 +1864,8 @@ function prochaineDateAbonnement(regle, debut = dateLocale()) {
 }
 
 function enregistrerEcheancesArrivees() {
+  // La date déjà présente est la clé d'idempotence : une réouverture ne doit
+  // jamais dupliquer une échéance, mais doit quand même avancer son calendrier.
   const aujourdHui = dateLocale();
   let modifie = false;
   for (const abonnement of abonnements) {
@@ -1932,6 +1938,8 @@ function construireCarteProjection() {
 
   const evenements = evenementsProjection();
   const fluxFuturs = evenements;
+  // Chaque événement n'impacte le solde qu'au premier point mensuel qui
+  // l'atteint ; il reste ensuite inclus dans tous les points suivants.
   const soldeDuJour = soldeActuel();
   const points = [{ date: dateLocale(), label: 'Aujourd’hui', montant: soldeDuJour }];
   let solde = soldeDuJour;
@@ -2620,6 +2628,8 @@ async function importerJSON(fichier) {
       return valides;
     }
 
+    // Les collections validées restent temporaires jusqu'à la confirmation :
+    // un import incohérent ne doit jamais remplacer les données courantes.
     const categoriesValides = validerCollection(donnees.categories, 'categories',
       (categorie, index) => {
         if (!categorie || typeof categorie !== 'object' || Array.isArray(categorie) ||
@@ -2832,6 +2842,8 @@ async function importerJSON(fichier) {
       }
     );
 
+    // Le ticket est la source détaillée ; ses dépenses sont une projection
+    // agrégée par catégorie. On exige leur égalité avant de garder les deux.
     const idsTickets = new Set(ticketsAvecReferences.map((ticket) => ticket.id));
     const depensesLieesCandidates = depensesAvecReferences.filter((depense) => {
       if (depense.ticketId && !idsTickets.has(depense.ticketId)) {
@@ -3463,9 +3475,10 @@ function fermerPicker() {
   $('simu-picker').hidden = true;
 }
 
-// Validation : stocke le ticket ENTIer, puis agrège ses lignes catégorisées
-// en dépenses réelles (une par catégorie), marquées ticketId — ainsi
-// l'historique montre UNE saisie, et la réédition peut remplacer proprement.
+// Validation : conserve le ticket entier, puis agrège uniquement les lignes
+// catégorisées en dépenses (une par catégorie). Les lignes non catégorisées
+// restent dans le ticket ; ticketId permet de ne montrer qu'une saisie et de
+// reconstruire les agrégats sans créer de doublons lors d'une modification.
 function validerTicketSimule() {
   const magasinSaisi = $('champ-simu-magasin').value.trim();
   const dateSaisie = $('champ-simu-date').value;
@@ -3557,6 +3570,8 @@ function ouvrirTicketSimule() {
 function retourTicket() {
   fermerPicker();
   if (simuMode === 'edition') {
+    // Rouvrir en consultation recharge les données persistées et abandonne
+    // toutes les modifications locales non validées.
     ouvrirFicheTicket(simuTicketEnEdition);
   } else {
     simuLignes = [];
