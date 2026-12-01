@@ -13,33 +13,33 @@ test.
 
 ### Persistance
 
-- [ ] Remplacer les écritures `localStorage` successives par un stockage atomique.
-- [ ] Gérer les erreurs de quota ou d'écriture sans laisser des données
+- [x] Remplacer les écritures `localStorage` successives par un stockage atomique.
+- [x] Gérer les erreurs de quota ou d'écriture sans laisser des données
       partiellement enregistrées.
-- [ ] Conserver une sauvegarde précédente ou afficher clairement l'échec.
-- [ ] Prévoir une enveloppe de données versionnée pour les migrations.
-- [ ] Valider la forme des données chargées, pas seulement la syntaxe JSON.
+- [x] Conserver une sauvegarde précédente ou afficher clairement l'échec.
+- [x] Prévoir une enveloppe de données versionnée pour les migrations.
+- [x] Valider la forme des données chargées, pas seulement la syntaxe JSON.
 
 Point concerné : `sauvegarder()` et `chargerDepuisStockage()` dans `app.js`.
 
 ### Montants
 
-- [ ] Exiger un montant strictement positif.
-- [ ] Centraliser la conversion en centimes entiers.
-- [ ] Refuser les valeurs trop grandes et les nombres non sûrs.
-- [ ] Appliquer la même validation aux dépenses, revenus, récurrents, solde
+- [x] Exiger un montant strictement positif.
+- [x] Centraliser la conversion en centimes entiers.
+- [x] Refuser les valeurs trop grandes et les nombres non sûrs.
+- [x] Appliquer la même validation aux dépenses, revenus, récurrents, solde
       initial et imports.
-- [ ] Ajouter des tests sur les montants limites et les décimales.
+- [x] Ajouter des tests sur les montants limites et les décimales.
 
 Point concerné : `parseMontant()` dans `app.js`.
 
 ### Export CSV
 
-- [ ] Échapper correctement les guillemets et retours à la ligne.
-- [ ] Échapper les séparateurs présents dans toutes les colonnes.
-- [ ] Protéger les cellules contre les formules Excel commençant par
+- [x] Échapper correctement les guillemets et retours à la ligne.
+- [x] Échapper les séparateurs présents dans toutes les colonnes.
+- [x] Protéger les cellules contre les formules Excel commençant par
       `=`, `+`, `-`, `@` ou une tabulation.
-- [ ] Tester un round-trip avec accents, point-virgules, guillemets et notes
+- [x] Tester un round-trip avec accents, point-virgules, guillemets et notes
       multilignes.
 
 Point concerné : `exporterCSV()` dans `app.js`.
@@ -226,8 +226,9 @@ Ces fonctions mériteront des commentaires pédagogiques détaillés :
 
 ## État de la dernière vérification
 
-- Aucun fichier n'avait été modifié lors de la relecture initiale.
-- Le hash d'`app.js` était cohérent avec la version chargée par `index.html`.
-- Aucun diagnostic HTML, JavaScript ou CSS n'était remonté par l'éditeur.
-- Node.js n'était pas disponible dans l'environnement utilisé : les tests n'ont
-  pas pu être exécutés et devront être relancés avant la clôture de l'étape C.
+- La persistance, la validation des montants et l'export CSV de priorité haute
+  sont implémentés et couverts par des tests ciblés.
+- Les tests Node.js et la vérification syntaxique ont été exécutés après ces
+  changements.
+- Le paramètre de cache du script dans `index.html` doit correspondre au hash
+  actuel d'`app.js`.

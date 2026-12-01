@@ -12,6 +12,9 @@ const $ = (id) => document.getElementById(id);
 
 const CLE_DEPENSES       = 'pp_depenses';
 const CLE_CATEGORIES     = 'pp_categories';
+const CLE_SAUVEGARDE     = 'pp_sauvegarde';
+const CLE_SAUVEGARDE_PRECEDENTE = 'pp_sauvegarde_precedente';
+const VERSION_SAUVEGARDE = 1;
 const CLE_DERNIER_EXPORT = 'pp_dernier_export';
 const CLE_PREF_MOIS      = 'pp_pref_mois';
 const CLE_PREF_ACCUEIL   = 'pp_pref_accueil';
@@ -127,6 +130,7 @@ let simuMode = 'creation';      // 'creation' | 'consultation' | 'edition'
 let origineTicket = 'saisir';
 let origineSaisieTicket = 'saisir';
 let labels = [];       // { id, nom, couleur, archivee }
+let sauvegardePrecedenteConnue = null;
 let simuLabels = [];   // labels posés sur le ticket EN COURS de création/édition
 let bilanDimension = 'categorie';
 let simuEtatInitial = '';
@@ -298,7 +302,7 @@ function ouvrirCalendrierDate(champ, calendrier, bouton, dateMin, dateMax) {
 function abonnementValide(a) {
   return a && typeof a.id === 'string' && typeof a.nom === 'string' &&
     (a.type === 'depense' || a.type === 'revenu') &&
-    Number.isSafeInteger(a.montant) && a.montant > 0 &&
+    montantCentimesValide(a.montant) &&
     typeof a.categorieId === 'string' && dateValide(a.prochaineDate) &&
     ['hebdomadaire', 'mensuelle', 'annuelle'].includes(a.frequence);
 }
@@ -435,11 +439,19 @@ function formaterEuros(centimes) {
   return (centimes / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 }
 
-// '12,50' ou '12.50' → 1250 centimes. Renvoie null si invalide ou nul.
+function montantCentimesValide(montant, autoriserZero = false) {
+  return Number.isSafeInteger(montant) && (autoriserZero ? montant >= 0 : montant > 0);
+}
+
+// Convertit une saisie décimale en centimes sans passer par des flottants.
 function parseMontant(brut) {
-  const n = Number(String(brut).replace(',', '.'));
-  if (!isFinite(n) || n <= 0) return null;
-  return Math.round(n * 100);
+  const saisie = String(brut).trim();
+  const correspondance = /^(\d+)(?:[,.](\d{1,2}))?$/.exec(saisie);
+  if (!correspondance) return null;
+  const centimes = BigInt(correspondance[1]) * 100n +
+    BigInt((correspondance[2] || '').padEnd(2, '0') || '0');
+  if (centimes <= 0n || centimes > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  return Number(centimes);
 }
 
 // Minuscules, sans accents : rend la recherche tolérante ('intermarche' trouve 'Intermarché').
@@ -587,41 +599,167 @@ function creerBadge(texteCouleur, e) {
 
 /* ---------- 4. PERSISTANCE (localStorage) ---------- */
 
-function chargerDepuisStockage() {
-  try { depenses = JSON.parse(localStorage.getItem(CLE_DEPENSES)) ?? []; }
-  catch { depenses = []; }
-  try { revenus = JSON.parse(localStorage.getItem(CLE_REVENUS)) ?? []; }
-  catch { revenus = []; }
-  try { categories = JSON.parse(localStorage.getItem(CLE_CATEGORIES)) ?? []; }
-  catch { categories = []; }
-  try { categoriesRevenus = JSON.parse(localStorage.getItem(CLE_CATEGORIES_REVENUS)) ?? []; }
-  catch { categoriesRevenus = []; }
-  try { abonnements = (JSON.parse(localStorage.getItem(CLE_ABONNEMENTS)) ?? []).filter(abonnementValide); }
-  catch { abonnements = []; }
-  const soldeEnregistre = Number(localStorage.getItem(CLE_SOLDE_INITIAL));
-  soldeInitial = Number.isSafeInteger(soldeEnregistre) ? soldeEnregistre : 0;
-  const dateSoldeEnregistree = localStorage.getItem(CLE_DATE_SOLDE_INITIAL);
-  dateSoldeInitial = dateValide(dateSoldeEnregistree) && dateSoldeEnregistree <= dateLocale()
-    ? dateSoldeEnregistree : dateLocale();
-  const verrouSoldeEnregistre = localStorage.getItem(CLE_SOLDE_INITIAL_VERROUILLE);
-  soldeInitialVerrouille = verrouSoldeEnregistre === null
-    ? localStorage.getItem(CLE_SOLDE_INITIAL) !== null
-    : verrouSoldeEnregistre === 'true';
-  const horizonValeur = localStorage.getItem(CLE_HORIZON_PROJECTION);
-  const horizonEnregistre = horizonValeur === null ? NaN : Number(horizonValeur);
-  horizonProjection = normaliserHorizonProjection(horizonEnregistre);
-  try { tickets = JSON.parse(localStorage.getItem(CLE_TICKETS)) ?? []; }
-  catch { tickets = []; }
+function donneesSauvegardeCourante() {
+  return {
+    depenses, revenus, categories, categoriesRevenus, abonnements,
+    soldeInitial, dateSoldeInitial, soldeInitialVerrouille,
+    horizonProjection, tickets, listeCourses, labels,
+  };
+}
+
+function categorieStockeeValide(categorie) {
+  return categorie && typeof categorie.id === 'string' && categorie.id.trim().length > 0 &&
+    typeof categorie.nom === 'string' &&
+    (categorie.archivee === undefined || typeof categorie.archivee === 'boolean');
+}
+
+function operationStockeeValide(operation) {
+  return operation && typeof operation.id === 'string' && operation.id.trim().length > 0 &&
+    dateValide(operation.date) && montantCentimesValide(operation.montant) &&
+    typeof operation.categorieId === 'string' &&
+    operation.categorieId.trim().length > 0 &&
+    (operation.note === undefined || typeof operation.note === 'string') &&
+    (operation.labels === undefined ||
+      (Array.isArray(operation.labels) &&
+        operation.labels.every((id) => typeof id === 'string' && id.trim().length > 0)));
+}
+
+function ticketStockeValide(ticket) {
+  return ticket && typeof ticket.id === 'string' && ticket.id.trim().length > 0 &&
+    typeof ticket.magasin === 'string' && dateValide(ticket.date) &&
+    Array.isArray(ticket.lignes) && ticket.lignes.every((ligne) =>
+      ligne && typeof ligne === 'object' && !Array.isArray(ligne) &&
+      typeof ligne.id === 'string' && ligne.id.trim().length > 0 &&
+      typeof ligne.label === 'string' &&
+      montantCentimesValide(ligne.cents));
+}
+
+function produitStockeValide(produit) {
+  return produit && typeof produit.id === 'string' && produit.id.trim().length > 0 &&
+    typeof produit.libelle === 'string' && typeof produit.quantite === 'string' &&
+    typeof produit.achete === 'boolean';
+}
+
+function donneesSauvegardeValides(donnees) {
+  const estObjet = (valeur) => valeur && typeof valeur === 'object' && !Array.isArray(valeur);
+  const collectionValide = (valeur, valider) =>
+    Array.isArray(valeur) && valeur.every((element) => estObjet(element) && valider(element));
+
+  return estObjet(donnees) &&
+    collectionValide(donnees.depenses, operationStockeeValide) &&
+    collectionValide(donnees.revenus, operationStockeeValide) &&
+    collectionValide(donnees.categories, categorieStockeeValide) &&
+    collectionValide(donnees.categoriesRevenus, categorieStockeeValide) &&
+    collectionValide(donnees.abonnements, abonnementValide) &&
+    montantCentimesValide(donnees.soldeInitial, !donnees.soldeInitialVerrouille) &&
+    dateValide(donnees.dateSoldeInitial) &&
+    typeof donnees.soldeInitialVerrouille === 'boolean' &&
+    Number.isInteger(donnees.horizonProjection) &&
+    donnees.horizonProjection >= 1 && donnees.horizonProjection <= 12 &&
+    collectionValide(donnees.tickets, ticketStockeValide) &&
+    collectionValide(donnees.listeCourses, produitStockeValide) &&
+    collectionValide(donnees.labels, categorieStockeeValide);
+}
+
+function lireEnveloppeSauvegarde(texte) {
+  if (texte === null) return null;
   try {
-    listeCourses = (JSON.parse(localStorage.getItem(CLE_LISTE_COURSES)) ?? [])
+    const enveloppe = JSON.parse(texte);
+    return enveloppe && enveloppe.version === VERSION_SAUVEGARDE &&
+      donneesSauvegardeValides(enveloppe.donnees) ? enveloppe : null;
+  } catch {
+    return null;
+  }
+}
+
+function appliquerDonneesSauvegarde(donnees) {
+  ({
+    depenses, revenus, categories, categoriesRevenus, abonnements,
+    soldeInitial, dateSoldeInitial, soldeInitialVerrouille,
+    horizonProjection, tickets, listeCourses, labels,
+  } = donnees);
+}
+
+function afficherErreurSauvegarde(erreur) {
+  console.error('Échec de la sauvegarde locale.', erreur);
+  alert('La sauvegarde locale a échoué. Les modifications ne sont pas enregistrées. ' +
+    'Vérifie l’espace disponible dans le navigateur et exporte tes données.');
+}
+
+function chargerDepuisStockage() {
+  const texteSauvegarde = localStorage.getItem(CLE_SAUVEGARDE);
+  const enveloppe = lireEnveloppeSauvegarde(texteSauvegarde);
+  const textePrecedent = localStorage.getItem(CLE_SAUVEGARDE_PRECEDENTE);
+  const enveloppePrecedente = lireEnveloppeSauvegarde(textePrecedent);
+  if (enveloppe) {
+    appliquerDonneesSauvegarde(enveloppe.donnees);
+    sauvegardePrecedenteConnue = texteSauvegarde;
+  } else if (enveloppePrecedente) {
+    appliquerDonneesSauvegarde(enveloppePrecedente.donnees);
+    sauvegardePrecedenteConnue = textePrecedent;
+    console.warn('Sauvegarde principale invalide : restauration de la version précédente.');
+  } else {
+    const lireTableau = (cle) => {
+      const valeur = localStorage.getItem(cle);
+      if (valeur === null) return [];
+      try {
+        const resultat = JSON.parse(valeur);
+        return Array.isArray(resultat) ? resultat : [];
+      } catch {
+        return [];
+      }
+    };
+    depenses = lireTableau(CLE_DEPENSES);
+    revenus = lireTableau(CLE_REVENUS);
+    categories = lireTableau(CLE_CATEGORIES);
+    categoriesRevenus = lireTableau(CLE_CATEGORIES_REVENUS);
+    abonnements = lireTableau(CLE_ABONNEMENTS).filter(abonnementValide);
+    tickets = lireTableau(CLE_TICKETS);
+    listeCourses = lireTableau(CLE_LISTE_COURSES)
       .filter((produit) => produit && typeof produit.id === 'string' &&
         typeof produit.libelle === 'string' && typeof produit.quantite === 'string' &&
         typeof produit.achete === 'boolean');
-  } catch { listeCourses = []; }
-  try { labels = JSON.parse(localStorage.getItem(CLE_LABELS)) ?? []; }
-  catch { labels = []; }
+    labels = lireTableau(CLE_LABELS);
+    const soldeEnregistre = Number(localStorage.getItem(CLE_SOLDE_INITIAL));
+    soldeInitial = montantCentimesValide(soldeEnregistre, true) ? soldeEnregistre : 0;
+    const dateSoldeEnregistree = localStorage.getItem(CLE_DATE_SOLDE_INITIAL);
+    dateSoldeInitial = dateValide(dateSoldeEnregistree) && dateSoldeEnregistree <= dateLocale()
+      ? dateSoldeEnregistree : dateLocale();
+    const verrouSoldeEnregistre = localStorage.getItem(CLE_SOLDE_INITIAL_VERROUILLE);
+    soldeInitialVerrouille = verrouSoldeEnregistre === null
+      ? localStorage.getItem(CLE_SOLDE_INITIAL) !== null
+      : verrouSoldeEnregistre === 'true';
+    if (soldeInitialVerrouille && !montantCentimesValide(soldeInitial)) {
+      soldeInitial = 0;
+      soldeInitialVerrouille = false;
+    }
+    const horizonValeur = localStorage.getItem(CLE_HORIZON_PROJECTION);
+    const horizonEnregistre = horizonValeur === null ? NaN : Number(horizonValeur);
+    horizonProjection = normaliserHorizonProjection(horizonEnregistre);
+    sauvegardePrecedenteConnue = texteSauvegarde;
+  }
+
+  if (!donneesSauvegardeValides(donneesSauvegardeCourante())) {
+    console.error('Données locales invalides ; les valeurs incorrectes ont été écartées.');
+    depenses = depenses.filter((item) => item && operationStockeeValide(item));
+    revenus = revenus.filter((item) => item && operationStockeeValide(item));
+    categories = categories.filter((item) => item && categorieStockeeValide(item));
+    categoriesRevenus = categoriesRevenus.filter((item) => item && categorieStockeeValide(item));
+    abonnements = abonnements.filter(abonnementValide);
+    tickets = tickets.filter((item) => item && ticketStockeValide(item));
+    listeCourses = listeCourses.filter((item) => item && produitStockeValide(item));
+    labels = labels.filter((item) => item && categorieStockeeValide(item));
+    if (!montantCentimesValide(soldeInitial, true)) soldeInitial = 0;
+    if (soldeInitialVerrouille && !montantCentimesValide(soldeInitial)) {
+      soldeInitial = 0;
+      soldeInitialVerrouille = false;
+    }
+    if (!dateValide(dateSoldeInitial)) dateSoldeInitial = dateLocale();
+    if (typeof soldeInitialVerrouille !== 'boolean') soldeInitialVerrouille = false;
+    horizonProjection = normaliserHorizonProjection(horizonProjection);
+  }
   const paletteSemantiqueAppliquee =
-    localStorage.getItem(CLE_PALETTE_SEMANTIQUE) === '1';
+    enveloppe !== null || localStorage.getItem(CLE_PALETTE_SEMANTIQUE) === '1';
   let paletteMigree = false;
   if (labels.length === 0) {
     labels = LABELS_DEPART.map((nom, i) => ({
@@ -657,26 +795,25 @@ function chargerDepuisStockage() {
       paletteMigree = true;
     }
   });
-  if (paletteMigree || !paletteSemantiqueAppliquee) {
-    localStorage.setItem(CLE_CATEGORIES, JSON.stringify(categories));
-    localStorage.setItem(CLE_LABELS, JSON.stringify(labels));
-    localStorage.setItem(CLE_PALETTE_SEMANTIQUE, '1');
-  }
+  if (paletteMigree || !paletteSemantiqueAppliquee) sauvegarder();
 }
 
 function sauvegarder() {
-  localStorage.setItem(CLE_DEPENSES, JSON.stringify(depenses));
-  localStorage.setItem(CLE_REVENUS, JSON.stringify(revenus));
-  localStorage.setItem(CLE_CATEGORIES, JSON.stringify(categories));
-  localStorage.setItem(CLE_CATEGORIES_REVENUS, JSON.stringify(categoriesRevenus));
-  localStorage.setItem(CLE_ABONNEMENTS, JSON.stringify(abonnements));
-  localStorage.setItem(CLE_SOLDE_INITIAL, String(soldeInitial));
-  localStorage.setItem(CLE_DATE_SOLDE_INITIAL, dateSoldeInitial);
-  localStorage.setItem(CLE_SOLDE_INITIAL_VERROUILLE, String(soldeInitialVerrouille));
-  localStorage.setItem(CLE_HORIZON_PROJECTION, String(horizonProjection));
-  localStorage.setItem(CLE_TICKETS, JSON.stringify(tickets));
-  localStorage.setItem(CLE_LISTE_COURSES, JSON.stringify(listeCourses));
-  localStorage.setItem(CLE_LABELS, JSON.stringify(labels));
+  try {
+    const enveloppe = JSON.stringify({
+      version: VERSION_SAUVEGARDE,
+      donnees: donneesSauvegardeCourante(),
+    });
+    if (sauvegardePrecedenteConnue !== null) {
+      localStorage.setItem(CLE_SAUVEGARDE_PRECEDENTE, sauvegardePrecedenteConnue);
+    }
+    localStorage.setItem(CLE_SAUVEGARDE, enveloppe);
+    sauvegardePrecedenteConnue = enveloppe;
+    return true;
+  } catch (erreur) {
+    afficherErreurSauvegarde(erreur);
+    return false;
+  }
 }
 
 function mettreAJourFormulaireSoldeInitial() {
@@ -2423,20 +2560,29 @@ function exporterJSON() {
 function exporterCSV() {
   // Sémicolons + virgule décimale + BOM UTF-8 : c'est la combinaison que
   // Excel FR ouvre proprement en double-cliquant le fichier.
-  const lignes = ['Type;Date;Montant (€);Catégorie;Note'];
+  const encoderCellule = (valeur) => {
+    const texte = String(valeur);
+    const protege = /^[=+\-@\t]/.test(texte) ? "'" + texte : texte;
+    return '"' + protege.replaceAll('"', '""') + '"';
+  };
+  const lignes = [[
+    'Type', 'Date', 'Montant (€)', 'Catégorie', 'Note',
+  ].map(encoderCellule).join(';')];
   const trie = [
     ...depenses.map((d) => ({ ...d, type: 'depense' })),
     ...revenus.map((r) => ({ ...r, type: 'revenu' })),
   ].sort((a, b) => a.date.localeCompare(b.date));
   for (const operation of trie) {
     const cat = categorieOperation(operation.type, operation.categorieId);
+    const montant = String(operation.montant).padStart(3, '0');
     lignes.push([
       operation.type === 'revenu' ? 'Revenu' : 'Dépense',
       operation.date,
-      (operation.montant / 100 * (operation.type === 'revenu' ? 1 : -1)).toFixed(2).replace('.', ','),
+      (operation.type === 'revenu' ? '' : '-') +
+        montant.slice(0, -2) + ',' + montant.slice(-2),
       cat ? cat.nom : '(supprimée)',
-      (operation.note || '').replaceAll(';', ','),
-    ].join(';'));
+      operation.note || '',
+    ].map(encoderCellule).join(';'));
   }
   telecharger(
     new Blob(['\ufeff' + lignes.join('\r\n')], { type: 'text/csv;charset=utf-8' }),
@@ -2531,7 +2677,7 @@ async function importerJSON(fichier) {
     function validerOperation(operation) {
       if (!operation || typeof operation !== 'object' || Array.isArray(operation) ||
           !texteNonVide(operation.id) || !dateValide(operation.date) ||
-          !Number.isSafeInteger(operation.montant) || operation.montant <= 0 ||
+          !montantCentimesValide(operation.montant) ||
           !texteNonVide(operation.categorieId) ||
           !optionTexteValide(operation, 'note') ||
           !optionTexteValide(operation, 'source') ||
@@ -2622,7 +2768,7 @@ async function importerJSON(fichier) {
           if (!ligne || typeof ligne !== 'object' || Array.isArray(ligne) ||
               !texteNonVide(ligne.id) || idsLignes.has(ligne.id) ||
               !texteNonVide(ligne.label) ||
-              !Number.isSafeInteger(ligne.cents) || ligne.cents <= 0 ||
+              !montantCentimesValide(ligne.cents) ||
               (ligne.catId !== undefined && ligne.catId !== null &&
                 !texteNonVide(ligne.catId)) ||
               (ligne.labels !== undefined && !listeIds(ligne.labels))) return null;
@@ -2695,13 +2841,16 @@ async function importerJSON(fichier) {
     categoriesRevenus = categoriesRevenusValides;
     revenus = revenusValides;
     abonnements = abonnementsValides;
-    const soldeImporteValide = Number.isSafeInteger(donnees.soldeInitialCentimes);
+    const soldeImporteValide = montantCentimesValide(
+      donnees.soldeInitialCentimes, donnees.soldeInitialVerrouille !== true
+    );
     soldeInitial = soldeImporteValide
       ? donnees.soldeInitialCentimes : 0;
     dateSoldeInitial = dateValide(donnees.dateSoldeInitial) && donnees.dateSoldeInitial <= dateLocale()
       ? donnees.dateSoldeInitial : dateLocale();
     soldeInitialVerrouille = typeof donnees.soldeInitialVerrouille === 'boolean'
-      ? donnees.soldeInitialVerrouille : soldeImporteValide;
+      ? donnees.soldeInitialVerrouille && soldeImporteValide
+      : soldeImporteValide && donnees.soldeInitialCentimes > 0;
     horizonProjection = normaliserHorizonProjection(donnees.horizonProjection);
     tickets = ticketsValides;
     listeCourses = listeCoursesValide;
@@ -2779,7 +2928,10 @@ function installerJeuDeTest() {
   localStorage.removeItem(CLE_TICKETS);
   localStorage.removeItem(CLE_LISTE_COURSES);
   localStorage.removeItem(CLE_LABELS);
+  localStorage.removeItem(CLE_SAUVEGARDE);
+  localStorage.removeItem(CLE_SAUVEGARDE_PRECEDENTE);
   localStorage.removeItem(CLE_DERNIER_EXPORT);
+  sauvegardePrecedenteConnue = null;
    
   chargerDepuisStockage();      // recrée les catégories de départ
   categorieChoisie = null;
@@ -3551,10 +3703,8 @@ function demarrer() {
   });
   $('bouton-enregistrer-solde').addEventListener('click', () => {
     if (soldeInitialVerrouille) return;
-    const saisieMontant = $('champ-solde-initial').value.trim();
-    const valeur = Number(saisieMontant.replace(',', '.'));
-    const montantCentimes = Math.round(valeur * 100);
-    if (!saisieMontant || !Number.isFinite(valeur) || !Number.isSafeInteger(montantCentimes)) {
+    const montantCentimes = parseMontant($('champ-solde-initial').value);
+    if (montantCentimes === null) {
       alert('Saisis un solde valide.');
       return;
     }
@@ -3741,7 +3891,10 @@ function demarrer() {
     localStorage.removeItem(CLE_TICKETS);
     localStorage.removeItem(CLE_LISTE_COURSES);
     localStorage.removeItem(CLE_LABELS);
+    localStorage.removeItem(CLE_SAUVEGARDE);
+    localStorage.removeItem(CLE_SAUVEGARDE_PRECEDENTE);
     localStorage.removeItem(CLE_DERNIER_EXPORT);
+    sauvegardePrecedenteConnue = null;
     chargerDepuisStockage();
     categorieChoisie = null;
     rafraichirTout();

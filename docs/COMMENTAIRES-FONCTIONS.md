@@ -15,7 +15,7 @@ function labelParId(id) { /* ... */ }
 // Charge les données locales et initialise catégories et labels par défaut si nécessaire.
 function chargerDepuisStockage() { /* ... */ }
 
-// Sérialise les données courantes et les enregistre dans le stockage local du navigateur.
+// Enregistre une enveloppe versionnée sous une clé unique et conserve la précédente.
 function sauvegarder() { /* ... */ }
 
 // Affiche un message temporaire et remplace, le cas échéant, le toast précédent.
