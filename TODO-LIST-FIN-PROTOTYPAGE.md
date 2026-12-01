@@ -119,7 +119,7 @@ Une catégorie archivée reste dans l'historique et les répartitions ; elle res
       `rentrée`.
 - [ ] Garder le terme `abonnement` uniquement dans le modèle interne si
       l'interface continue d'afficher « Récurrent ».
-- [ ] Vérifier que les constantes et textes liés aux tests sont clairement
+- [x] Vérifier que les constantes et textes liés aux tests sont clairement
       isolés du fonctionnement utilisateur.
 
 ## Stratégie de réorganisation
@@ -189,18 +189,18 @@ Décisions à confirmer :
 
 ## Tests à conserver pour la phase D
 
-- [ ] Montants positifs, décimales, centimes et entiers sûrs.
+- [x] Montants positifs, décimales, centimes et entiers sûrs.
 - [ ] Dates locales, fin de mois, 29 février, changement d'année.
 - [ ] Bilan calendaire, glissant et plage personnalisée.
 - [ ] Plage inversée normalisée automatiquement.
 - [ ] « Depuis le début » avec et sans solde initial verrouillé.
 - [ ] Opération future exclue du réalisé et incluse une seule fois en projection.
-- [ ] Récurrent rattrapé une seule fois et règles mensuelles/hebdomadaires.
+- [x] Récurrent rattrapé une seule fois et règles mensuelles/hebdomadaires.
 - [ ] Modification et suppression de ticket sans doublon ni dépense orpheline.
 - [ ] Catégorie désactivée regroupée dans « Catégories non suivies ».
-- [ ] Label toujours suivi.
+- [x] Label toujours suivi.
 - [ ] Export/import JSON à l'identique.
-- [ ] CSV avec caractères spéciaux et protection contre les formules.
+- [x] CSV avec caractères spéciaux et protection contre les formules.
 - [ ] Import corrompu, incomplet ou contenant des références invalides.
 - [ ] Navigation : saisie, abandon, retour à l'écran précédent.
 - [ ] Parcours clavier complet.
@@ -211,10 +211,10 @@ Décisions à confirmer :
 - [ ] Séparer les calculs purs du rendu DOM pour les rendre facilement testables.
 - [ ] Passer à IndexedDB/Dexie avec transactions.
 - [ ] Modéliser clairement les invariants entre ticket, lignes et dépenses.
-- [ ] Ajouter une convention de versionnement des sauvegardes.
+- [x] Ajouter une convention de versionnement des sauvegardes.
 - [ ] Prévoir la gestion des imports interrompus et des fichiers volumineux.
 - [ ] Prévoir la conservation d'une sauvegarde antérieure avant toute migration.
-- [ ] Éviter de mélanger provenance technique, données de test et données simulées.
+- [x] Éviter de mélanger provenance technique, données de test et données simulées.
 
 ## Zones à commenter pour apprendre le code
 
@@ -243,6 +243,8 @@ Ces fonctions mériteront des commentaires pédagogiques détaillés :
 - La persistance, la validation des montants et l'export CSV de priorité haute
   ainsi que les éléments applicables de priorité importante sont implémentés et
   couverts par des tests ciblés.
+- Les tests de montants, de récurrence, de labels suivis, d'export CSV et de
+  versionnement des sauvegardes sont présents dans la suite.
 - La gestion des photos et du chevauchement de lignes reste reportée jusqu'à
   l'arrivée de la capture/OCR.
 - Vérifications : suite Node.js complète, syntaxe JavaScript et hash de cache
