@@ -67,15 +67,12 @@ const COULEURS_LABELS_DEFAUT = {
 const COULEURS_CATEGORIES_DEFAUT = {
   'Produits bruts': '#2e7d32',
   'Ultra-transformés': '#e53935',
-  'Épicerie': '#1565c0',
   'Restaurant': '#ef6c00',
   'Fast-food': '#c62828',
   'Café / bar': '#6d4c41',
   'Alcool': '#ad1457',
   'Tabac': '#c62828',
   'Carburant': '#f9a825',
-  'Transports en commun': '#00838f',
-  'Pharmacie': '#00897b',
   'Divers': '#3949ab',
 };
 
@@ -83,15 +80,12 @@ const COULEURS_CATEGORIES_DEFAUT = {
 const CATEGORIES_DEPART = [
   { nom: 'Produits bruts' },
   { nom: 'Ultra-transformés' },
-  { nom: 'Épicerie' },
   { nom: 'Restaurant' },
   { nom: 'Fast-food' },
   { nom: 'Café / bar' },
   { nom: 'Alcool' },
   { nom: 'Tabac' },
   { nom: 'Carburant' },
-  { nom: 'Transports en commun' },
-  { nom: 'Pharmacie' },
   { nom: 'Divers' },
 ];
 const CATEGORIES_REVENUS_DEPART = ['Salaire', 'Prestations', 'Remboursements', 'Autres revenus'];
