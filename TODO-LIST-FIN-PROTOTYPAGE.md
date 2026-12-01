@@ -196,20 +196,25 @@ Décisions retenues :
 ## Tests à conserver pour la phase D
 
 - [x] Montants positifs, décimales, centimes et entiers sûrs.
-- [ ] Dates locales, fin de mois, 29 février, changement d'année.
-- [ ] Bilan calendaire, glissant et plage personnalisée.
-- [ ] Plage inversée normalisée automatiquement.
-- [ ] « Depuis le début » avec et sans solde initial verrouillé.
-- [ ] Opération future exclue du réalisé et incluse une seule fois en projection.
+- [x] Dates locales, fin de mois, 29 février, changement d'année.
+- [x] Bilan calendaire, glissant et plage personnalisée.
+- [x] Plage inversée normalisée automatiquement.
+- [x] « Depuis le début » avec et sans solde initial verrouillé.
+- [x] Opération future exclue du réalisé et incluse une seule fois en projection.
 - [x] Récurrent rattrapé une seule fois et règles mensuelles/hebdomadaires.
 - [ ] Modification et suppression de ticket sans doublon ni dépense orpheline.
-- [ ] Catégorie désactivée regroupée dans « Catégories non suivies ».
+- [x] Catégorie désactivée regroupée dans « Catégories non suivies ».
 - [x] Label toujours suivi.
-- [ ] Export/import JSON à l'identique.
+- [x] Export/import JSON à l'identique.
 - [x] CSV avec caractères spéciaux et protection contre les formules.
-- [ ] Import corrompu, incomplet ou contenant des références invalides.
-- [ ] Navigation : saisie, abandon, retour à l'écran précédent.
+- [x] Import corrompu, incomplet ou contenant des références invalides.
+- [x] Navigation : saisie, abandon, retour à l'écran précédent.
 - [ ] Parcours clavier complet.
+
+La modification de ticket est testée ; sa suppression ne l'est pas encore, car
+son code vit dans un gestionnaire d'événement de `demarrer()`. Elle deviendra
+testable lorsqu'elle sera extraite en fonction pendant la phase D. Le parcours
+clavier dépend des travaux d'accessibilité, non réalisés.
 
 ## Préparation de la phase D
 
@@ -255,5 +260,8 @@ Ces fonctions mériteront des commentaires pédagogiques détaillés :
   versionnement des sauvegardes sont présents dans la suite.
 - La gestion des photos et du chevauchement de lignes reste reportée jusqu'à
   l'arrivée de la capture/OCR.
-- Vérifications : 29 tests Node.js, syntaxe JavaScript et hash de cache `app.js`
-  dans `index.html`.
+- Les tests des dates, périodes du bilan, projection, import/export JSON,
+  imports corrompus et navigation sont dans `tests/prerequis-phase-d.test.js`.
+- Vérifications : 43 tests Node.js, syntaxe JavaScript et hash de cache `app.js`
+  dans `index.html`. Sous Windows avec `core.autocrlf`, le test du hash ne passe
+  que si `app.js` est lu avec des fins de ligne LF.
