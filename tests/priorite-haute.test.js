@@ -195,3 +195,236 @@ test('échappe chaque cellule CSV et protège les formules sans altérer les cha
   assert.equal(lignes[3][4], "'@cmd");
   assert.equal(lignes[4][4], "'\tformula");
 });
+
+test('distingue tickets simulés des données de démonstration et protège les tickets anciens au nettoyage', () => {
+  const { exec } = application();
+  exec(`
+    const champs = {
+      'champ-simu-magasin': {value:'Magasin saisi'},
+      'champ-simu-date': {value:'2026-03-20'}
+    };
+    globalThis.document = {getElementById: (id) => champs[id]};
+    sauvegarder = () => true;
+    rafraichirTout = () => {};
+    afficherOnglet = () => {};
+    montrerToast = () => {};
+    depenses = [];
+    revenus = [];
+    abonnements = [];
+    tickets = [];
+    simuMode = 'creation';
+    simuMagasin = 'Magasin fictif';
+    simuDate = '2026-03-01';
+    simuLignes = [{id:'l1', label:'Pain', cents:250, catId:'c1', labels:[]}];
+    simuLabels = [];
+    categories = [{id:'c1', nom:'Courses'}];
+    validerTicketSimule();
+  `);
+  assert.equal(exec('tickets[0].source'), 'simulation');
+  assert.equal(exec('tickets[0].magasin'), 'Magasin saisi');
+  assert.equal(exec('tickets[0].date'), '2026-03-20');
+  assert.equal(exec('depenses[0].source'), 'simulation');
+
+  exec(`
+    tickets = [
+      {id:'demo', source:'demo', magasin:'Demo', date:'2026-03-01', lignes:[]},
+      {id:'ancien', source:'test', magasin:'Ancien ticket', date:'2026-03-01', lignes:[]},
+      {id:'simule', source:'simulation', magasin:'Simulé', date:'2026-03-01', lignes:[]}
+    ];
+    depenses = [
+      {id:'demo-exp', source:'demo'},
+      {id:'legacy-exp', source:'test', ticketId:'ancien'},
+      {id:'legacy-loose', source:'test'}
+    ];
+    revenus = [{id:'demo-revenu', source:'demo'}];
+    abonnements = [{id:'demo-recurrent', source:'demo'}];
+    purgerDonneesTest();
+  `);
+  assert.equal(exec("tickets.map((ticket) => ticket.id).join(',')"), 'ancien,simule');
+  assert.equal(exec("depenses.map((depense) => depense.id).join(',')"), 'legacy-exp');
+  assert.equal(exec('revenus.length + abonnements.length'), 0);
+});
+
+test('modifier un ticket met à jour son magasin, sa date et ses dépenses liées sans le rendre purgeable', () => {
+  const { exec } = application();
+  exec(`
+    const champs = {
+      'champ-simu-magasin': {value:'Magasin corrigé'},
+      'champ-simu-date': {value:'2026-03-21'}
+    };
+    globalThis.document = {body:{dataset:{ecran:'simulation'}}, getElementById: (id) => champs[id]};
+    sauvegarder = () => true;
+    rafraichirTout = () => {};
+    afficherOnglet = () => {};
+    montrerToast = () => {};
+    categories = [{id:'c1', nom:'Courses'}];
+    tickets = [{id:'t1', magasin:'Ancien magasin', date:'2026-03-01',
+      lignes:[{id:'l1', label:'Pain', cents:250, catId:'c1', labels:[]}],
+      labels:[], source:'demo', creeLe:'2026-03-01T12:00:00.000Z'}];
+    depenses = [{id:'d1', date:'2026-03-01', montant:250, categorieId:'c1',
+      note:'Ancien magasin', ticketId:'t1', source:'demo'}];
+    simuMode = 'edition';
+    simuTicketEnEdition = 't1';
+    simuMagasin = 'Ancien magasin';
+    simuDate = '2026-03-01';
+    simuLignes = [{id:'l1', label:'Pain', cents:250, catId:'c1', labels:[]}];
+    simuLabels = [];
+    validerTicketSimule();
+  `);
+  assert.equal(exec('tickets[0].magasin'), 'Magasin corrigé');
+  assert.equal(exec('tickets[0].date'), '2026-03-21');
+  assert.equal(exec('tickets[0].source'), 'manuelle');
+  assert.equal(exec('depenses[0].date'), '2026-03-21');
+  assert.equal(exec('depenses[0].note'), 'Magasin corrigé');
+  assert.equal(exec('depenses[0].source'), 'manuelle');
+});
+
+test('export JSON puis import préserve les relations, provenances et métadonnées', async () => {
+  const { exec, execAsync } = application();
+  exec(`
+    categories = [{id:'c1', nom:'Épicerie', couleur:'#123456', archivee:false, suiviEvolution:false}];
+    categoriesRevenus = [{id:'r1', nom:'Salaire', archivee:true}];
+    labels = [{id:'lb1', nom:'BIO', couleur:'#654321', archivee:false}];
+    depenses = [{id:'d1', date:'2026-03-20', montant:500, categorieId:'c1',
+      note:'Lait bio', source:'simulation', ticketId:'t1', labels:['lb1']}];
+    revenus = [{id:'r2', date:'2026-03-19', montant:500, categorieId:'r1',
+      note:'Paie', source:'manuelle'}];
+    abonnements = [];
+    soldeInitial = 0;
+    soldeInitialVerrouille = false;
+    dateSoldeInitial = '2026-03-01';
+    horizonProjection = 4;
+    tickets = [{id:'t1', magasin:'Épicerie; "Centre"', date:'2026-03-20',
+      lignes:[
+        {id:'l1', label:'Lait', cents:250, catId:'c1', labels:['lb1']},
+        {id:'l2', label:'Lait', cents:250, catId:'c1', labels:['lb1']}
+      ],
+      labels:['lb1'], source:'manuelle', creeLe:'2026-03-20T12:00:00.000Z'}];
+    listeCourses = [{id:'p1', libelle:'Pommes', quantite:'2 kg', achete:false}];
+    rendreInfoExport = () => {};
+    let exportJSON;
+    Blob = function (parties) { this.texte = parties.join(''); };
+    telecharger = (blob) => { exportJSON = blob.texte; };
+    globalThis.exportJSON = () => exportJSON;
+    exporterJSON();
+    globalThis.donneesExportees = exportJSON;
+    categories = []; categoriesRevenus = []; labels = [];
+    depenses = []; revenus = []; abonnements = [];
+    tickets = []; listeCourses = [];
+    sauvegarder = () => true;
+    rafraichirTout = () => {};
+  `);
+  await execAsync('importerJSON({text: async () => donneesExportees})');
+  assert.equal(exec('depenses[0].id'), 'd1');
+  assert.equal(exec('depenses[0].source'), 'simulation');
+  assert.equal(exec("depenses[0].labels[0]"), 'lb1');
+  assert.equal(exec('revenus[0].categorieId'), 'r1');
+  assert.equal(exec('tickets[0].date'), '2026-03-20');
+  assert.equal(exec('tickets[0].magasin'), 'Épicerie; "Centre"');
+  assert.equal(exec('tickets[0].lignes.length'), 2);
+  assert.equal(exec('listeCourses[0].quantite'), '2 kg');
+  assert.equal(exec('horizonProjection'), 4);
+});
+
+test('rejette les références invalides et les tickets dont les dépenses ne correspondent pas', async () => {
+  const { exec, execAsync, confirmations } = application();
+  exec('sauvegarder = () => true; rafraichirTout = () => {};');
+  const donnees = {
+    categories: [{id:'c1', nom:'Épicerie'}],
+    categoriesRevenus: [{id:'r1', nom:'Salaire'}],
+    labels: [{id:'lb1', nom:'BIO'}],
+    depenses: [
+      {id:'orphan-category', date:'2026-03-01', montant:100, categorieId:'absent'},
+      {id:'wrong-total', date:'2026-03-02', montant:200, categorieId:'c1',
+        ticketId:'t1', labels:['lb1']},
+    ],
+    tickets: [{
+      id:'t1', magasin:'Magasin', date:'2026-03-02', source:'manuelle',
+      lignes:[{id:'l1', label:'Produit', cents:100, catId:'c1', labels:['lb1']}],
+    }],
+  };
+  await execAsync(
+    `importerJSON({text: async () => ${JSON.stringify(JSON.stringify(donnees))}})`
+  );
+  assert.equal(exec('depenses.length'), 0);
+  assert.equal(exec('tickets.length'), 0);
+  assert.match(confirmations[0], /1 référence\(s\) invalide\(s\)/);
+  assert.match(confirmations[0], /1 ticket\(s\) incohérent\(s\)/);
+});
+
+test('annule en mémoire un import lorsque sa sauvegarde échoue', async () => {
+  const { exec, execAsync, alertes } = application(new Map(), {
+    echecCle: 'pp_sauvegarde',
+  });
+  const donnees = {
+    categories: [{id:'c1', nom:'Épicerie'}],
+    depenses: [{id:'d1', date:'2026-03-01', montant:100, categorieId:'c1'}],
+  };
+  await execAsync(
+    `importerJSON({text: async () => ${JSON.stringify(JSON.stringify(donnees))}})`
+  );
+  assert.equal(exec('categories.length'), 0);
+  assert.equal(exec('depenses.length'), 0);
+  assert.equal(alertes.length, 1);
+});
+
+test('les options d’évolution sont indépendantes de la période et la répartition garde toutes les catégories', () => {
+  const { exec } = application();
+  exec(`
+    categories = [
+      {id:'tracked', nom:'Suivie'},
+      {id:'untracked', nom:'Masquée', suiviEvolution:false},
+      {id:'archived', nom:'Archivée', archivee:true}
+    ];
+    labels = [{id:'label', nom:'BIO', archivee:true}];
+  `);
+  assert.equal(
+    exec("optionsPerimetreEvolution(false).map((option) => option.valeur).join(',')"),
+    'categorie:tracked,categorie:archived,non-suivies'
+  );
+  assert.equal(exec("optionsPerimetreEvolution(true)[0].nom"), 'BIO (archivé)');
+  exec('bilanMoisDeb = "2026-01"; bilanMoisFin = "2026-03";');
+  const avant = exec("JSON.stringify(optionsPerimetreEvolution(false))");
+  exec('bilanMoisDeb = "2026-02"; bilanMoisFin = "2026-02";');
+  assert.equal(exec("JSON.stringify(optionsPerimetreEvolution(false))"), avant);
+});
+
+test('la recherche de tickets inclut articles, catégories et labels', () => {
+  const { exec } = application();
+  exec(`
+    categories = [{id:'c1', nom:'Produits bruts'}];
+    labels = [{id:'lb1', nom:'Évitable'}];
+    tickets = [{id:'t1', magasin:'Marché', labels:[],
+      lignes:[{label:'Tomates', catId:'c1', labels:['lb1']}]}];
+  `);
+  assert.match(exec("normaliser(texteRechercheTicket(tickets[0]))"), /tomates produits bruts evitable/);
+});
+
+test('la recherche d’opérations inclut la catégorie, le label et la note', () => {
+  const { exec } = application();
+  exec(`
+    categories = [{id:'c1', nom:'Produits bruts'}];
+    labels = [{id:'lb1', nom:'Évitable'}];
+    operationRecherche = {categorieId:'c1', labels:['lb1'], note:'Marché du samedi'};
+  `);
+  assert.match(exec("normaliser(texteRechercheOperation('depense', operationRecherche))"),
+    /produits bruts evitable marche du samedi/);
+});
+
+test('conserve les tickets futurs avec une indication À venir dans l’historique', () => {
+  const { exec } = application();
+  exec(`
+    const creerElement = () => ({
+      children: [], style: {},
+      appendChild(element) { this.children.push(element); },
+      addEventListener() {}
+    });
+    globalThis.document = {createElement: creerElement};
+    etatLabelsTicket = () => [];
+    globalThis.ligneFutur = construireLigneTicket({
+      id:'future', magasin:'Marché', date:'2099-01-02',
+      lignes:[{id:'l1', label:'Pain', cents:100}]
+    });
+  `);
+  assert.match(exec('ligneFutur.children[1].children[1].textContent'), /^À venir · /);
+});

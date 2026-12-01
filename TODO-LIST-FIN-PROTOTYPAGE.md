@@ -48,53 +48,67 @@ Point concerné : `exporterCSV()` dans `app.js`.
 
 ### Données simulées et données de test
 
-- [ ] Ne plus marquer automatiquement un ticket simulé manuellement avec
+- [x] Ne plus marquer automatiquement un ticket simulé manuellement avec
       `source: 'test'`.
-- [ ] Distinguer « simulation », « donnée de démonstration » et « vraie donnée ».
-- [ ] Éviter qu'un ticket créé par l'utilisateur soit supprimé par « Retirer les
+- [x] Distinguer « simulation », « donnée de démonstration » et « vraie donnée ».
+- [x] Éviter qu'un ticket créé par l'utilisateur soit supprimé par « Retirer les
       données de test ».
 
 Point concerné : `validerTicketSimule()` dans `app.js`.
+Les nouveaux tickets simulés utilisent `source: 'simulation'`, les données
+générées utilisent `source: 'demo'`, et les tickets modifiés deviennent
+`source: 'manuelle'`. Les anciens tickets `source: 'test'` sont conservés au
+nettoyage, car l'ancien code attribuait cette provenance aux tickets simulés
+par l'utilisateur aussi bien qu'aux tickets de démonstration.
 
 ### Import JSON
 
-- [ ] Valider les références entre dépenses, tickets, catégories et labels.
-- [ ] Vérifier que le total d'un ticket correspond à ses lignes catégorisées.
-- [ ] Détecter les tickets sans dépenses associées et les dépenses orphelines.
-- [ ] Produire un rapport clair des éléments rejetés ou incohérents.
-- [ ] Garantir un round-trip fidèle : export, effacement, import.
+- [x] Valider les références entre dépenses, tickets, catégories et labels.
+- [x] Vérifier que le total d'un ticket correspond à ses lignes catégorisées.
+- [x] Détecter les tickets sans dépenses associées et les dépenses orphelines.
+- [x] Produire un rapport clair des éléments rejetés ou incohérents.
+- [x] Garantir un round-trip fidèle : export, effacement, import.
 
 Point concerné : `importerJSON()` dans `app.js`.
 
 ### Tickets
 
-- [ ] Afficher la date et le montant total dans la fiche ticket.
-- [ ] Afficher le total catégorisé et le total non catégorisé.
-- [ ] Permettre de modifier le magasin et la date d'un ticket.
+- [x] Afficher la date et le montant total dans la fiche ticket.
+- [x] Afficher le total catégorisé et le total non catégorisé.
+- [x] Permettre de modifier le magasin et la date d'un ticket.
 - [ ] Permettre plusieurs photos rapprochées à l'avenir.
 - [ ] Détecter les lignes qui se chevauchent entre deux photos.
-- [ ] Ne pas supprimer automatiquement les doublons ambigus.
+- [x] Ne pas supprimer automatiquement les doublons ambigus.
 
 Points concernés : `ouvrirFicheTicket()`, `rendreSimulation()` et
 `validerTicketSimule()` dans `app.js`.
+Les photos et leur détection de chevauchement restent en attente de la
+fonctionnalité de capture/OCR ; le modèle courant ne contient pas de photos.
 
 ### Historique
 
-- [ ] Rechercher également dans les lignes des tickets.
-- [ ] Inclure les catégories, labels et notes dans cette recherche.
-- [ ] Ajouter une indication « À venir » aux tickets futurs.
+- [x] Rechercher également dans les lignes des tickets.
+- [x] Inclure les catégories, labels et notes dans cette recherche.
+- [x] Ajouter une indication « À venir » aux tickets futurs.
 
 Point concerné : `rendreHistorique()` dans `app.js`.
 
 ### Évolution et répartition
 
-- [ ] Décider définitivement si le filtre des catégories non suivies doit
+- [x] Décider définitivement si le filtre des catégories non suivies doit
       concerner uniquement l'évolution ou également la répartition.
-- [ ] Conserver une définition unique, documentée, de l'option « Catégories non
+- [x] Conserver une définition unique, documentée, de l'option « Catégories non
       suivies ».
-- [ ] Vérifier que le choix d'une période n'altère pas les options d'évolution
+- [x] Vérifier que le choix d'une période n'altère pas les options d'évolution
       disponibles.
-- [ ] Documenter les comportements attendus pour les catégories archivées.
+- [x] Documenter les comportements attendus pour les catégories archivées.
+
+Décision : « Catégories non suivies » filtre uniquement la courbe d'évolution ;
+la répartition détaille toujours toutes les catégories. Les options de la courbe
+dépendent du catalogue et du réglage « Suivie », jamais de la période affichée.
+Une catégorie archivée reste dans l'historique et les répartitions ; elle reste
+également disponible dans l'évolution si elle est suivie, avec la mention
+« archivée », mais n'est plus proposée pour une nouvelle saisie.
 
 ## Nettoyage du code
 
@@ -227,8 +241,9 @@ Ces fonctions mériteront des commentaires pédagogiques détaillés :
 ## État de la dernière vérification
 
 - La persistance, la validation des montants et l'export CSV de priorité haute
-  sont implémentés et couverts par des tests ciblés.
-- Les tests Node.js et la vérification syntaxique ont été exécutés après ces
-  changements.
-- Le paramètre de cache du script dans `index.html` doit correspondre au hash
-  actuel d'`app.js`.
+  ainsi que les éléments applicables de priorité importante sont implémentés et
+  couverts par des tests ciblés.
+- La gestion des photos et du chevauchement de lignes reste reportée jusqu'à
+  l'arrivée de la capture/OCR.
+- Vérifications : suite Node.js complète, syntaxe JavaScript et hash de cache
+  `app.js` dans `index.html`.

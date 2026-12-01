@@ -15,6 +15,9 @@ const CLE_CATEGORIES     = 'pp_categories';
 const CLE_SAUVEGARDE     = 'pp_sauvegarde';
 const CLE_SAUVEGARDE_PRECEDENTE = 'pp_sauvegarde_precedente';
 const VERSION_SAUVEGARDE = 1;
+const SOURCE_DEMO = 'demo';
+const SOURCE_SIMULATION = 'simulation';
+const SOURCE_MANUELLE = 'manuelle';
 const CLE_DERNIER_EXPORT = 'pp_dernier_export';
 const CLE_PREF_MOIS      = 'pp_pref_mois';
 const CLE_PREF_ACCUEIL   = 'pp_pref_accueil';
@@ -1261,11 +1264,10 @@ function rendreHistorique() {
   let trouvees = 0;
   for (const e of entrees) {
     if (e.type === 'depense' || e.type === 'revenu') {
-      const cat = categorieOperation(e.type, e.objet.categorieId);
-      const nomCat = cat ? cat.nom : '';
-      if (recherche && !normaliser(nomCat + ' ' + (e.objet.note || '')).includes(recherche)) continue;
+      if (recherche &&
+          !normaliser(texteRechercheOperation(e.type, e.objet)).includes(recherche)) continue;
     } else {
-      if (recherche && !normaliser(e.objet.magasin).includes(recherche)) continue;
+      if (recherche && !normaliser(texteRechercheTicket(e.objet)).includes(recherche)) continue;
     }
     trouvees++;
     const mois = e.objet.date.slice(0, 7);
@@ -1284,6 +1286,23 @@ function rendreHistorique() {
     conteneur.innerHTML = '<p class="vide">Aucune saisie' +
       (recherche ? ' pour cette recherche' : '') + '.</p>';
   }
+}
+
+function texteRechercheOperation(type, operation) {
+  const categorie = categorieOperation(type, operation.categorieId);
+  const nomsLabels = (operation.labels || [])
+    .map((id) => labelParId(id)?.nom || '').join(' ');
+  return [categorie ? categorie.nom : '', nomsLabels, operation.note || ''].join(' ');
+}
+
+function texteRechercheTicket(ticket) {
+  const morceaux = [ticket.magasin, ticket.note || '', ...((ticket.labels || [])
+    .map((id) => labelParId(id)?.nom || ''))];
+  for (const ligne of ticket.lignes || []) {
+    morceaux.push(ligne.label, categorieParId(ligne.catId)?.nom || '');
+    for (const id of ligne.labels || []) morceaux.push(labelParId(id)?.nom || '');
+  }
+  return morceaux.join(' ');
 }
 
 // Une saisie ticket = UNE ligne récapitulative, cliquable vers la fiche.
@@ -1306,7 +1325,8 @@ function construireLigneTicket(t) {
   const jour = new Date(t.date + 'T12:00:00')
     .toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' });
   const info = document.createElement('small');
-  info.textContent = jour + ' · ' + t.lignes.length + ' lignes · toucher pour le détail';
+  info.textContent = (t.date > dateLocale() ? 'À venir · ' : '') +
+    jour + ' · ' + t.lignes.length + ' lignes · toucher pour le détail';
   quoi.appendChild(nom);
   quoi.appendChild(info);
 
@@ -1414,53 +1434,8 @@ function construireCarteEvolution(lignes) {
   selectPerimetre.id = 'select-evolution-perimetre';
   selectPerimetre.setAttribute('aria-label', 'Périmètre de l’évolution');
   const parLabel = bilanDimension === 'label';
-  const b = bornesBilan();
-  const totauxCategories = new Map();
-  for (const depense of depenses) {
-    if (depense.date < b.debut || depense.date > b.fin || depense.date > dateLocale()) continue;
-    totauxCategories.set(depense.categorieId,
-      (totauxCategories.get(depense.categorieId) ?? 0) + depense.montant);
-  }
-  const totauxLabels = new Map();
-  for (const depense of depenses) {
-    if (depense.ticketId || depense.date < b.debut || depense.date > b.fin ||
-        depense.date > dateLocale()) continue;
-    for (const id of new Set(depense.labels || [])) {
-      totauxLabels.set(id, (totauxLabels.get(id) ?? 0) + depense.montant);
-    }
-  }
-  for (const ticket of tickets) {
-    if (ticket.date < b.debut || ticket.date > b.fin || ticket.date > dateLocale()) continue;
-    for (const ligne of ticket.lignes || []) {
-      for (const id of new Set([...(ticket.labels || []), ...(ligne.labels || [])])) {
-        totauxLabels.set(id, (totauxLabels.get(id) ?? 0) + ligne.cents);
-      }
-    }
-  }
-  const categoriesSuivies = categories
-    .filter((c) => c.suiviEvolution !== false && totauxCategories.has(c.id))
-    .sort((a, z) => totauxCategories.get(z.id) - totauxCategories.get(a.id));
-  const labelsSuivis = labels
-    .filter((l) => totauxLabels.has(l.id))
-    .sort((a, z) => totauxLabels.get(z.id) - totauxLabels.get(a.id));
-  if (!parLabel && categoriesSuivies.length) {
-    for (const categorie of categoriesSuivies) {
-      selectPerimetre.appendChild(new Option(
-        categorie.nom + (categorie.archivee ? ' (archivée)' : ''),
-        'categorie:' + categorie.id
-      ));
-    }
-  }
-  if (parLabel && labelsSuivis.length) {
-    for (const label of labelsSuivis) {
-      selectPerimetre.appendChild(new Option(
-        label.nom + (label.archivee ? ' (archivé)' : ''),
-        'label:' + label.id
-      ));
-    }
-  }
-  if (!parLabel) {
-    selectPerimetre.appendChild(new Option('Catégories non suivies', 'non-suivies'));
+  for (const option of optionsPerimetreEvolution(parLabel)) {
+    selectPerimetre.appendChild(new Option(option.nom, option.valeur));
   }
   if (![...selectPerimetre.options].some((option) => option.value === bilanPerimetre)) {
     bilanPerimetre = parLabel
@@ -1544,6 +1519,26 @@ function construireCarteEvolution(lignes) {
     carte.appendChild(montants);
   }
   return carte;
+}
+
+// Le filtre de suivi ne concerne que l'évolution ; les répartitions restent
+// exhaustives. Les options restent stables quelle que soit la période choisie.
+function optionsPerimetreEvolution(parLabel) {
+  if (parLabel) {
+    return labels.map((label) => ({
+      nom: label.nom + (label.archivee ? ' (archivé)' : ''),
+      valeur: 'label:' + label.id,
+    }));
+  }
+  return [
+    ...categories
+      .filter((categorie) => categorie.suiviEvolution !== false)
+      .map((categorie) => ({
+        nom: categorie.nom + (categorie.archivee ? ' (archivée)' : ''),
+        valeur: 'categorie:' + categorie.id,
+      })),
+    { nom: 'Catégories non suivies', valeur: 'non-suivies' },
+  ];
 }
 
 /* ----- État de la vue Bilan (non persisté : « Ce mois-ci » par défaut) ----- */
@@ -1734,14 +1729,9 @@ function rendreBilan() {
         parCategorie.set(d.categorieId, (parCategorie.get(d.categorieId) ?? 0) + d.montant);
       }
     }
-    let totalNonSuivi = 0;
     const lignes = [];
     for (const [id, cents] of parCategorie) {
       const cat = categorieParId(id);
-      if (cat && cat.suiviEvolution === false) {
-        totalNonSuivi += cents;
-        continue;
-      }
       lignes.push({
         libelle: cat ? cat.nom : '(catégorie supprimée)',
         couleur: cat ? couleurCategorie(cat) : '#9e9e9e',
@@ -1750,15 +1740,6 @@ function rendreBilan() {
       });
     }
     lignes.sort((a, x) => x.cents - a.cents);
-    if (totalNonSuivi > 0) {
-      lignes.push({
-        libelle: 'Catégories non suivies',
-        couleur: '#9e9e9e',
-        cents: totalNonSuivi,
-        complement: formaterEuros(totalNonSuivi) + ' (' +
-          Math.round((totalNonSuivi / total) * 100) + '%)',
-      });
-    }
     conteneurDepenses.appendChild(construireCarteBarres('Répartition', lignes));
   }
 
@@ -1898,7 +1879,8 @@ function enregistrerEcheancesArrivees() {
         collection.push({
           id: nouvelId(), date, montant: abonnement.montant,
           categorieId: abonnement.categorieId, note: abonnement.nom,
-          source: abonnement.source === 'test' ? 'test' : 'abonnement',
+          source: abonnement.source === SOURCE_DEMO
+            ? SOURCE_DEMO : abonnement.source === 'test' ? 'test' : 'abonnement',
           abonnementId: abonnement.id, creeLe: new Date().toISOString(),
         });
       }
@@ -2626,6 +2608,8 @@ async function importerJSON(fichier) {
       listeCourses: 0,
       labels: 0,
       abonnements: 0,
+      references: 0,
+      incoherences: 0,
     };
 
     function validerCollection(entrees, nom, valider) {
@@ -2672,6 +2656,10 @@ async function importerJSON(fichier) {
             !optionBoolValide(categorie, 'archivee')) return null;
         return { ...categorie, nom: categorie.nom.trim(), archivee: categorie.archivee ?? false };
       }
+    );
+    const idsCategories = new Set(categoriesValides.map((categorie) => categorie.id));
+    const idsCategoriesRevenus = new Set(
+      categoriesRevenusValides.map((categorie) => categorie.id)
     );
 
     function validerOperation(operation) {
@@ -2720,6 +2708,25 @@ async function importerJSON(fichier) {
           delete valeur.suiviEvolution;
           return valeur;
         });
+    const idsLabels = new Set(labelsValides.map((label) => label.id));
+    const depensesAvecReferences = depensesCandidates.filter((depense) => {
+      if (!idsCategories.has(depense.categorieId) ||
+          (depense.labels || []).some((id) => !idsLabels.has(id))) {
+        rejetes.depenses++;
+        rejetes.references++;
+        return false;
+      }
+      return true;
+    });
+    const revenusAvecReferences = revenusValides.filter((revenu) => {
+      if (!idsCategoriesRevenus.has(revenu.categorieId) ||
+          (revenu.labels || []).some((id) => !idsLabels.has(id))) {
+        rejetes.revenus++;
+        rejetes.references++;
+        return false;
+      }
+      return true;
+    });
 
     const abonnementsValides = validerCollection(
       donnees.abonnements === undefined ? [] : donnees.abonnements,
@@ -2751,14 +2758,25 @@ async function importerJSON(fichier) {
         };
       }
     );
+    const abonnementsAvecReferences = abonnementsValides.filter((abonnement) => {
+      const categoriesDisponibles = abonnement.type === 'revenu'
+        ? idsCategoriesRevenus : idsCategories;
+      if (!categoriesDisponibles.has(abonnement.categorieId)) {
+        rejetes.abonnements++;
+        rejetes.references++;
+        return false;
+      }
+      return true;
+    });
 
-    const ticketsValides = validerCollection(
+    const ticketsCandidates = validerCollection(
       donnees.tickets === undefined ? [] : donnees.tickets, 'tickets',
       (ticket) => {
         if (!ticket || typeof ticket !== 'object' || Array.isArray(ticket) ||
             !texteNonVide(ticket.id) || !texteNonVide(ticket.magasin) ||
             !dateValide(ticket.date) || !Array.isArray(ticket.lignes) ||
             !ticket.lignes.length || (ticket.labels !== undefined && !listeIds(ticket.labels)) ||
+            !optionTexteValide(ticket, 'note') ||
             !optionTexteValide(ticket, 'source') ||
             !optionTexteValide(ticket, 'creeLe')) return null;
         const idsLignes = new Set();
@@ -2792,6 +2810,17 @@ async function importerJSON(fichier) {
         };
       }
     );
+    const ticketsAvecReferences = ticketsCandidates.filter((ticket) => {
+      const referencesTicketValides = (ticket.labels || []).every((id) => idsLabels.has(id)) &&
+        ticket.lignes.every((ligne) =>
+          (ligne.catId === null || idsCategories.has(ligne.catId)) &&
+          (ligne.labels || []).every((id) => idsLabels.has(id)));
+      if (!referencesTicketValides) {
+        rejetes.tickets++;
+        rejetes.references++;
+      }
+      return referencesTicketValides;
+    });
 
     const listeCoursesValide = validerCollection(
       donnees.listeCourses === undefined ? [] : donnees.listeCourses,
@@ -2810,12 +2839,40 @@ async function importerJSON(fichier) {
       }
     );
 
-    // Une dépense comptable issue d'un ticket n'est utile que si ce ticket a
-    // lui aussi survécu à la validation ; sinon elle disparaîtrait de
-    // l'historique tout en restant incluse dans le bilan.
-    const idsTickets = new Set(ticketsValides.map((ticket) => ticket.id));
-    const depensesValides = depensesCandidates.filter((depense) => {
+    const idsTickets = new Set(ticketsAvecReferences.map((ticket) => ticket.id));
+    const depensesLieesCandidates = depensesAvecReferences.filter((depense) => {
       if (depense.ticketId && !idsTickets.has(depense.ticketId)) {
+        rejetes.depenses++;
+        rejetes.references++;
+        return false;
+      }
+      return true;
+    });
+    const ticketsIncoherents = new Set();
+    for (const ticket of ticketsAvecReferences) {
+      const attendu = new Map();
+      for (const ligne of ticket.lignes) {
+        if (ligne.catId) attendu.set(ligne.catId, (attendu.get(ligne.catId) || 0) + ligne.cents);
+      }
+      const liees = depensesLieesCandidates.filter((depense) => depense.ticketId === ticket.id);
+      const observe = new Map();
+      let datesCoherentes = true;
+      for (const depense of liees) {
+        observe.set(depense.categorieId,
+          (observe.get(depense.categorieId) || 0) + depense.montant);
+        if (depense.date !== ticket.date) datesCoherentes = false;
+      }
+      const totauxCoherents = attendu.size === observe.size &&
+        [...attendu].every(([id, montant]) => observe.get(id) === montant);
+      if (!totauxCoherents || !datesCoherentes) ticketsIncoherents.add(ticket.id);
+    }
+    rejetes.incoherences = ticketsIncoherents.size;
+    rejetes.tickets += ticketsIncoherents.size;
+    const ticketsValides = ticketsAvecReferences.filter(
+      (ticket) => !ticketsIncoherents.has(ticket.id)
+    );
+    const depensesValides = depensesLieesCandidates.filter((depense) => {
+      if (depense.ticketId && ticketsIncoherents.has(depense.ticketId)) {
         rejetes.depenses++;
         return false;
       }
@@ -2825,22 +2882,25 @@ async function importerJSON(fichier) {
     if (!confirm('Remplacer les données actuelles par celles du fichier ?\n(' +
         categoriesValides.length + ' catégories, ' +
         categoriesRevenusValides.length + ' catégories de revenus, ' +
-        depensesValides.length + ' dépenses, ' + revenusValides.length + ' revenus, ' +
+        depensesValides.length + ' dépenses, ' + revenusAvecReferences.length + ' revenus, ' +
         ticketsValides.length + ' tickets, ' + listeCoursesValide.length +
         ' produits dans la liste, ' + labelsValides.length + ' labels et ' +
-        abonnementsValides.length + ' récurrents)\nRejetés : ' +
+        abonnementsAvecReferences.length + ' récurrents)\nRejetés : ' +
         rejetes.categories + ' catégorie(s), ' +
         rejetes.categoriesRevenus + ' catégorie(s) de revenus, ' +
         rejetes.depenses + ' dépense(s), ' + rejetes.revenus + ' revenu(s), ' +
         rejetes.tickets + ' ticket(s), ' + rejetes.listeCourses +
         ' produit(s) de liste, ' + rejetes.labels + ' label(s) et ' +
-        rejetes.abonnements + ' récurrent(s).')) return;
+        rejetes.abonnements + ' récurrent(s), ' + rejetes.references +
+        ' référence(s) invalide(s), ' + rejetes.incoherences +
+        ' ticket(s) incohérent(s).')) return;
 
+    const donneesAvantImport = donneesSauvegardeCourante();
     categories = categoriesValides;
     depenses = depensesValides;
     categoriesRevenus = categoriesRevenusValides;
-    revenus = revenusValides;
-    abonnements = abonnementsValides;
+    revenus = revenusAvecReferences;
+    abonnements = abonnementsAvecReferences;
     const soldeImporteValide = montantCentimesValide(
       donnees.soldeInitialCentimes, donnees.soldeInitialVerrouille !== true
     );
@@ -2855,7 +2915,10 @@ async function importerJSON(fichier) {
     tickets = ticketsValides;
     listeCourses = listeCoursesValide;
     labels = labelsValides;
-    sauvegarder();
+    if (!sauvegarder()) {
+      appliquerDonneesSauvegarde(donneesAvantImport);
+      return;
+    }
     rafraichirTout();
     montrerToast('Import réussi : ' + depenses.length + ' dépenses, ' +
       revenus.length + ' revenus, ' + abonnements.length +
@@ -2868,7 +2931,7 @@ async function importerJSON(fichier) {
 /* =====================================================================
    11-bis. JEU DE DONNÉES DE TEST
    Outils de développement — À RETIRER en version finale (ne pas porter
-   cette section en phase D). Marqués en base par source: 'test'.
+   cette section en phase D). Provenance dédiée : source "demo".
    ===================================================================== */
 
 // Générateur pseudo-aléatoire à graine : chaque installation produit
@@ -2972,7 +3035,7 @@ function installerJeuDeTest() {
       categorieId,
       // 15 % sans note : ce cas doit exister dans les données aussi.
       note: (notes.length && rng() > 0.15) ? notes[Math.floor(rng() * notes.length)] : '',
-      source: 'test',
+      source: SOURCE_DEMO,
       creeLe: new Date(quand.getFullYear(), quand.getMonth(), quand.getDate(), heure, minute).toISOString(),
     };
   };
@@ -2989,7 +3052,7 @@ function installerJeuDeTest() {
     const paiement = new Date(AUJOURDHUI.getFullYear(), AUJOURDHUI.getMonth() - i, 1);
     revenus.push({
       id: nouvelId(), date: dateLocale(paiement), montant: SALAIRE_TEST_CENTIMES,
-      categorieId: categorieSalaire, note: 'Salaire mensuel', source: 'test',
+      categorieId: categorieSalaire, note: 'Salaire mensuel', source: SOURCE_DEMO,
       creeLe: new Date(paiement.getFullYear(), paiement.getMonth(), 1, 9).toISOString(),
     });
   }
@@ -3002,7 +3065,7 @@ function installerJeuDeTest() {
     const [annee, mois, jourMois] = prochaineDate.split('-').map(Number);
     abonnements.push({
       id: nouvelId(), nom, type, montant, categorieId, frequence, prochaineDate,
-      jourMois, moisAnnee: mois - 1, archivee: false, source: 'test',
+      jourMois, moisAnnee: mois - 1, archivee: false, source: SOURCE_DEMO,
       creeLe: new Date().toISOString(),
     });
   };
@@ -3045,7 +3108,7 @@ function installerJeuDeTest() {
       });
       const ticket = {
         id: nouvelId(), magasin: modele.magasin, date: dateLocale(dateTicket),
-        lignes, labels: [], source: 'test',
+        lignes, labels: [], source: SOURCE_DEMO,
         creeLe: new Date(dateTicket.getFullYear(), dateTicket.getMonth(), dateTicket.getDate(), 12).toISOString(),
       };
       tickets.push(ticket);
@@ -3056,7 +3119,7 @@ function installerJeuDeTest() {
       for (const [categorieId, montant] of totaux) {
         depenses.push({
           id: nouvelId(), date: ticket.date, montant, categorieId,
-          note: ticket.magasin, source: 'test', ticketId: ticket.id,
+          note: ticket.magasin, source: SOURCE_DEMO, ticketId: ticket.id,
           creeLe: ticket.creeLe,
         });
       }
@@ -3072,17 +3135,18 @@ function installerJeuDeTest() {
     abonnements.length + ' abonnements ✔');
 }
 
-// Retire UNIQUEMENT les enregistrements marqués source: 'test' :
-// les vraies données éventuelles sont préservées.
+// Les anciennes lignes de tickets marquées "test" sont ambiguës : la
+// simulation manuelle les marquait aussi ainsi, donc on les préserve.
 function purgerDonneesTest() {
   const avantDepenses = depenses.length;
   const avantRevenus = revenus.length;
   const avantTickets = tickets.length;
   const avantAbonnements = abonnements.length;
-  depenses = depenses.filter((d) => d.source !== 'test');
-  revenus = revenus.filter((r) => r.source !== 'test');
-  tickets = tickets.filter((t) => t.source !== 'test');
-  abonnements = abonnements.filter((a) => a.source !== 'test');
+  depenses = depenses.filter((d) =>
+    d.source !== SOURCE_DEMO && !(d.source === 'test' && !d.ticketId));
+  revenus = revenus.filter((r) => r.source !== SOURCE_DEMO && r.source !== 'test');
+  tickets = tickets.filter((t) => t.source !== SOURCE_DEMO);
+  abonnements = abonnements.filter((a) => a.source !== SOURCE_DEMO && a.source !== 'test');
   const retirees = avantDepenses !== depenses.length || avantRevenus !== revenus.length ||
     avantTickets !== tickets.length || avantAbonnements !== abonnements.length;
   if (!retirees) { montrerToast('Aucune donnée de test à retirer'); return; }
@@ -3130,11 +3194,13 @@ const REGLES_SIMU = [
 
 let simuLignes = [];   // { id, label, cents, catId | null }
 let simuMagasin = '';
+let simuDate = dateLocale();
 
 // Choisit un ticket au hasard et le "passe au moteur" : règles puis rien.
 function genererTicketSimule() {
   const t = TICKETS_SIMU[Math.floor(Math.random() * TICKETS_SIMU.length)];
   simuMagasin = t.magasin;
+  simuDate = dateLocale();
   simuLignes = t.lignes.map(([label, cents]) => {
     let catId = null;
     const regle = REGLES_SIMU.find((r) =>
@@ -3158,10 +3224,29 @@ function rendreSimulation() {
               : simuMode === 'consultation' ? 'Ticket : ' + simuMagasin
               : 'Nouveau ticket : ' + simuMagasin;
   $('simu-titre').textContent = titre;
-  $('simu-info').textContent = '';
+  const totalTicket = simuLignes.reduce((somme, ligne) => somme + ligne.cents, 0);
+  const totalCategorise = simuLignes
+    .filter((ligne) => ligne.catId)
+    .reduce((somme, ligne) => somme + ligne.cents, 0);
+  const totalNonCategorise = totalTicket - totalCategorise;
+  const dateLisible = dateValide(simuDate)
+    ? new Date(simuDate + 'T12:00:00').toLocaleDateString('fr-FR')
+    : 'Date invalide';
+  $('simu-info').textContent = dateLisible + ' · Total ' + formaterEuros(totalTicket) +
+    ' · Catégorisé ' + formaterEuros(totalCategorise) +
+    ' · Non catégorisé ' + formaterEuros(totalNonCategorise);
+  const champMagasin = $('champ-simu-magasin');
+  const champDate = $('champ-simu-date');
+  champMagasin.value = simuMagasin;
+  champMagasin.disabled = simuMode === 'consultation';
+  champDate.value = simuDate;
+  champDate.disabled = simuMode === 'consultation';
   $('simu-aide').hidden = !simuAideVisible;
+  const etatCourant = JSON.stringify({
+    lignes: simuLignes, labels: simuLabels, magasin: simuMagasin, date: simuDate,
+  });
   $('bouton-simu-valider').hidden = simuMode === 'consultation' ||
-    (simuMode === 'edition' && JSON.stringify({ lignes: simuLignes, labels: simuLabels }) === simuEtatInitial);
+    (simuMode === 'edition' && etatCourant === simuEtatInitial);
   $('bouton-simu-valider').textContent = simuMode === 'edition'
     ? 'Enregistrer les modifications' : 'Valider le ticket';
   $('bouton-simu-modifier').hidden = (simuMode !== 'consultation');
@@ -3397,6 +3482,14 @@ function fermerPicker() {
 // en dépenses réelles (une par catégorie), marquées ticketId — ainsi
 // l'historique montre UNE saisie, et la réédition peut remplacer proprement.
 function validerTicketSimule() {
+  const magasinSaisi = $('champ-simu-magasin').value.trim();
+  const dateSaisie = $('champ-simu-date').value;
+  if (!magasinSaisi || !dateValide(dateSaisie)) {
+    alert('Saisis un magasin et une date de ticket valides.');
+    return;
+  }
+  simuMagasin = magasinSaisi;
+  simuDate = dateSaisie;
   const restantes = simuLignes.filter((l) => l.catId === null).length;
   if (restantes > 0 &&
       !confirm(restantes + ' ligne(s) non catégorisée(s) ne compteront pas dans le total. Continuer ?')) return;
@@ -3416,12 +3509,14 @@ function validerTicketSimule() {
     }
     depenses = depenses.filter((d) => d.ticketId !== simuTicketEnEdition);
     ticket.magasin = simuMagasin;
+    ticket.date = simuDate;
     ticket.lignes = simuLignes;
     ticket.labels = simuLabels;
+    ticket.source = SOURCE_MANUELLE;
   } else {
-    ticket = { id: nouvelId(), magasin: simuMagasin, date: dateLocale(),
+    ticket = { id: nouvelId(), magasin: simuMagasin, date: simuDate,
                lignes: simuLignes, labels: simuLabels,
-               source: 'test', creeLe: new Date().toISOString() };
+               source: SOURCE_SIMULATION, creeLe: new Date().toISOString() };
     tickets.push(ticket);
     simuTicketEnEdition = ticket.id;
   }
@@ -3429,7 +3524,7 @@ function validerTicketSimule() {
   for (const [categorieId, cents] of totaux) {
     depenses.push({
       id: nouvelId(), date: ticket.date, montant: cents, categorieId,
-      note: simuMagasin, source: 'test', ticketId: simuTicketEnEdition,
+      note: simuMagasin, source: ticket.source, ticketId: simuTicketEnEdition,
       creeLe: ticket.creeLe,
     });
   }
@@ -3448,6 +3543,7 @@ function ouvrirFicheTicket(id, mode = 'consultation') {
   simuTicketEnEdition = id;
   simuMode = mode;
   simuMagasin = t.magasin;
+  simuDate = t.date;
   simuLabels = (t.labels || []).slice();
   simuAideVisible = !localStorage.getItem(CLE_AIDE_TICKET);
   if (simuAideVisible) localStorage.setItem(CLE_AIDE_TICKET, '1');
@@ -3464,6 +3560,7 @@ function ouvrirFicheTicket(id, mode = 'consultation') {
 function ouvrirTicketSimule() {
   origineTicket = origineSaisieTicket;
   genererTicketSimule();
+  simuDate = dateLocale();
   simuTicketEnEdition = null;
   simuMode = 'creation';
   simuAideVisible = !localStorage.getItem(CLE_AIDE_TICKET);
@@ -3960,7 +4057,17 @@ function demarrer() {
   $('bouton-simu-valider').addEventListener('click', validerTicketSimule);
   $('bouton-simu-modifier').addEventListener('click', () => {
     simuMode = 'edition';
-    simuEtatInitial = JSON.stringify({ lignes: simuLignes, labels: simuLabels });
+    simuEtatInitial = JSON.stringify({
+      lignes: simuLignes, labels: simuLabels, magasin: simuMagasin, date: simuDate,
+    });
+    rendreSimulation();
+  });
+  $('champ-simu-magasin').addEventListener('change', function () {
+    simuMagasin = this.value.trim();
+    rendreSimulation();
+  });
+  $('champ-simu-date').addEventListener('change', function () {
+    simuDate = this.value;
     rendreSimulation();
   });
   $('simu-aide-fermer').addEventListener('click', () => {
