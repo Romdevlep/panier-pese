@@ -1754,18 +1754,17 @@ function dateSuivanteAbonnement(abonnement, dateCourante) {
     date.setDate(date.getDate() + 7);
     return dateLocale(date);
   }
-  const [annee, mois, jour] = dateCourante.split('-').map(Number);
+  const [annee, mois] = dateCourante.split('-').map(Number);
   if (abonnement.frequence === 'annuelle') {
-    const moisCible = Number.isInteger(abonnement.moisAnnee) ? abonnement.moisAnnee : mois - 1;
-    const jourCible = Number.isInteger(abonnement.jourMois) ? abonnement.jourMois : jour;
+    const moisCible = abonnement.moisAnnee;
     return dateLocale(new Date(annee + 1, moisCible,
-      Math.min(jourCible, new Date(annee + 1, moisCible + 1, 0).getDate())));
+      Math.min(abonnement.jourMois, new Date(annee + 1, moisCible + 1, 0).getDate())));
   }
   const moisCible = mois;
   const dernierJour = new Date(annee, moisCible + 1, 0).getDate();
   const jourCible = abonnement.jourFinMois !== undefined
     ? dernierJour - abonnement.jourFinMois
-    : Number.isInteger(abonnement.jourMois) ? abonnement.jourMois : jour;
+    : abonnement.jourMois;
   return dateLocale(new Date(annee, moisCible,
     Math.min(jourCible, dernierJour)));
 }
@@ -2271,18 +2270,17 @@ function mettreAJourJourAnnuel() {
 }
 
 function regleAbonnement(abonnement) {
-  const [, mois, jour] = abonnement.prochaineDate.split('-').map(Number);
   if (abonnement.frequence === 'hebdomadaire') {
     return { frequence: 'hebdomadaire',
       jourSemaine: new Date(abonnement.prochaineDate + 'T12:00:00').getDay() };
   }
   if (abonnement.frequence === 'annuelle') {
-    return { frequence: 'annuelle', jourMois: abonnement.jourMois ?? jour,
-      moisAnnee: abonnement.moisAnnee ?? mois - 1 };
+    return { frequence: 'annuelle', jourMois: abonnement.jourMois,
+      moisAnnee: abonnement.moisAnnee };
   }
   return abonnement.jourFinMois !== undefined
     ? { frequence: 'mensuelle', jourFinMois: abonnement.jourFinMois }
-    : { frequence: 'mensuelle', jourMois: abonnement.jourMois ?? jour };
+    : { frequence: 'mensuelle', jourMois: abonnement.jourMois };
 }
 
 function regleFormulaireAbonnement() {
@@ -2673,13 +2671,16 @@ async function importerJSON(fichier) {
                 abonnement.moisAnnee < 0 || abonnement.moisAnnee > 11)) ||
             (abonnement.jourFinMois !== undefined &&
               (abonnement.frequence !== 'mensuelle' ||
-                ![0, 1].includes(abonnement.jourFinMois)))) return null;
-        const [, mois, jour] = abonnement.prochaineDate.split('-').map(Number);
+                ![0, 1].includes(abonnement.jourFinMois))) ||
+            (abonnement.frequence === 'annuelle' &&
+              (abonnement.jourMois === undefined || abonnement.moisAnnee === undefined)) ||
+            (abonnement.frequence === 'mensuelle' &&
+              abonnement.jourMois === undefined && abonnement.jourFinMois === undefined)) {
+          return null;
+        }
         return {
           ...abonnement,
           nom: abonnement.nom.trim(),
-          jourMois: abonnement.jourMois ?? jour,
-          moisAnnee: abonnement.moisAnnee ?? mois - 1,
           archivee: abonnement.archivee ?? false,
           creeLe: abonnement.creeLe ?? '',
         };
