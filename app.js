@@ -2572,18 +2572,18 @@ async function importerJSON(fichier) {
         };
       });
 
-    const categoriesRevenusValides = validerCollection(
-      donnees.categoriesRevenus === undefined
-        ? CATEGORIES_REVENUS_DEPART.map((nom) => ({ id: nouvelId(), nom, archivee: false }))
-        : donnees.categoriesRevenus,
-      'categoriesRevenus',
-      (categorie) => {
-        if (!categorie || typeof categorie !== 'object' || Array.isArray(categorie) ||
-            !texteNonVide(categorie.id) || !texteNonVide(categorie.nom) ||
-            !optionBoolValide(categorie, 'archivee')) return null;
-        return { ...categorie, nom: categorie.nom.trim(), archivee: categorie.archivee ?? false };
-      }
-    );
+    const categoriesRevenusValides = donnees.categoriesRevenus === undefined
+      ? categoriesRevenus
+      : validerCollection(
+          donnees.categoriesRevenus,
+          'categoriesRevenus',
+          (categorie) => {
+            if (!categorie || typeof categorie !== 'object' || Array.isArray(categorie) ||
+                !texteNonVide(categorie.id) || !texteNonVide(categorie.nom) ||
+                !optionBoolValide(categorie, 'archivee')) return null;
+            return { ...categorie, nom: categorie.nom.trim(), archivee: categorie.archivee ?? false };
+          }
+        );
     const idsCategories = new Set(categoriesValides.map((categorie) => categorie.id));
     const idsCategoriesRevenus = new Set(
       categoriesRevenusValides.map((categorie) => categorie.id)

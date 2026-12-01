@@ -263,6 +263,17 @@ test('« Catégories non suivies » regroupe seulement les catégories désactiv
   assert.equal(exec("totalMoisEvolution('2026-03')"), 350);
 });
 
+test('un import sans catégories de revenus conserve celles de l’application', async () => {
+  const { exec } = application();
+  exec(`
+    sauvegarder = () => true; rafraichirTout = () => {};
+    categoriesRevenus = [{id:'r1', nom:'Salaire', archivee:false}];
+  `);
+  exec(`globalThis.fichier = ${JSON.stringify(JSON.stringify({ categories: [], depenses: [] }))}`);
+  await exec('importerJSON({text: async () => fichier})');
+  assert.equal(exec("categoriesRevenus.map((c) => c.id).join(',')"), 'r1');
+});
+
 function donneesCompletes() {
   return {
     categories: [{ id: 'c1', nom: 'Épicerie', couleur: '#123456', archivee: false, suiviEvolution: false }],
