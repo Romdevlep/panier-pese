@@ -209,9 +209,10 @@ Décisions retenues :
 - [x] CSV avec caractères spéciaux et protection contre les formules.
 - [x] Import corrompu, incomplet ou contenant des références invalides.
 - [x] Navigation : saisie, abandon, retour à l'écran précédent.
-- [ ] Parcours clavier complet.
+- [x] Parcours clavier complet : écarté, l'application cible le mobile.
 
-Le parcours clavier dépend des travaux d'accessibilité, non réalisés.
+Le parcours clavier est volontairement exclu : le prototype vise une application
+mobile.
 
 ## Préparation de la phase D
 
