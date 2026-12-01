@@ -783,6 +783,7 @@ function chargerDepuisStockage() {
     }));
   }
   categories.forEach((c, i) => {
+    delete c.groupe;
     const ancienneCouleur = PALETTE_CATEGORIES[i % PALETTE_CATEGORIES.length];
     if (!c.couleur ||
         (!paletteSemantiqueAppliquee && c.couleur === ancienneCouleur)) {

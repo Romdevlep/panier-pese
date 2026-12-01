@@ -397,6 +397,21 @@ test('importe un ancien fichier en ignorant le champ « groupe » des catégorie
   assert.equal(exec('couleurCategorie(categories[0]) === categories[0].couleur'), true);
 });
 
+test('retire le champ « groupe » des anciennes catégories au chargement', () => {
+  const stockage = new Map([['pp_sauvegarde', JSON.stringify({
+    version: 1,
+    donnees: {
+      depenses: [], revenus: [], categoriesRevenus: [], abonnements: [], tickets: [],
+      listeCourses: [], labels: [], soldeInitial: 0, dateSoldeInitial: '2026-03-01',
+      soldeInitialVerrouille: false, horizonProjection: 3,
+      categories: [{ id: 'c1', nom: 'Courses', couleur: '#123456', groupe: 'Alimentation' }],
+    },
+  })]]);
+  const { exec } = application([2026, 2, 31], stockage);
+  exec('chargerDepuisStockage()');
+  assert.equal(exec("categories.some((c) => 'groupe' in c)"), false);
+});
+
 test('la saisie propose l’abandon vers son origine, sauf pendant une modification', () => {
   const { exec } = application();
   exec(`
