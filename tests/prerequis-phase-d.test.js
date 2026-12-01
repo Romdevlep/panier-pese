@@ -386,6 +386,17 @@ test('un import partiellement invalide ne garde que les éléments valides et ra
   assert.equal(exec('tickets.length'), 0);
 });
 
+test('importe un ancien fichier en ignorant le champ « groupe » des catégories', async () => {
+  const { exec } = application();
+  exec('sauvegarder = () => true; rafraichirTout = () => {};');
+  const donnees = { categories: [{ id: 'c1', nom: 'Courses', groupe: 'Alimentation' }], depenses: [] };
+  exec(`globalThis.fichier = ${JSON.stringify(JSON.stringify(donnees))}`);
+  await exec('importerJSON({text: async () => fichier})');
+  assert.equal(exec('categories.length'), 1);
+  assert.equal(exec("'groupe' in categories[0]"), false);
+  assert.equal(exec('couleurCategorie(categories[0]) === categories[0].couleur'), true);
+});
+
 test('la saisie propose l’abandon vers son origine, sauf pendant une modification', () => {
   const { exec } = application();
   exec(`

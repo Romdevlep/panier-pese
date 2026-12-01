@@ -79,18 +79,6 @@ const COULEURS_CATEGORIES_DEFAUT = {
   'Divers': '#3949ab',
 };
 
-// Couleurs historiques conservées pour les anciennes catégories sans couleur.
-const COULEURS_GROUPES = {
-  'Alimentation': '#43a047',
-  'Restaurants':  '#fb8c00',
-  'Vices payés':  '#e53935',
-  'Transport':    '#1e88e5',
-  'Maison':       '#8e24aa',
-  'Santé':        '#00acc1',
-  'Loisirs':      '#fdd835',
-  'Autre':        '#9e9e9e',
-};
-
 // Catégories créées au premier lancement (section 3.2 du CDC).
 const CATEGORIES_DEPART = [
   { nom: 'Produits bruts' },
@@ -115,7 +103,7 @@ const CATEGORIES_REVENUS_DEPART = ['Salaire', 'Prestations', 'Remboursements', '
 // d'arrondi des nombres à virgule flottante. On convertit à l'affichage.
 let depenses   = [];  // { id, date 'AAAA-MM-JJ', montant, categorieId, note, source, creeLe }
 let revenus = [];
-let categories = [];  // { id, nom, couleur, archivee, suiviEvolution } ; groupe toléré dans les anciennes données
+let categories = [];  // { id, nom, couleur, archivee, suiviEvolution }
 let categoriesRevenus = [];
 let abonnements = [];
 let soldeInitial = 0; // centimes
@@ -471,7 +459,7 @@ function categorieParId(id) {
 function labelParId(id) { return labels.find((x) => x.id === id); }
 
 function couleurCategorie(c) {
-  return c && c.couleur ? c.couleur : (COULEURS_GROUPES[c && c.groupe] || '#9e9e9e');
+  return c && c.couleur ? c.couleur : '#9e9e9e';
 }
 
 function couleurCategorieParDefaut(nom, index) {
@@ -1054,7 +1042,7 @@ function rendreChips() {
   }
 }
 
-// Remplit le sélecteur avec les catégories actives, sans groupes.
+// Remplit le sélecteur avec les catégories actives.
 function peuplerSelectCategories() {
   const select = $('champ-categorie');
   select.innerHTML = '';
@@ -2650,10 +2638,11 @@ async function importerJSON(fichier) {
             !texteNonVide(categorie.id) || !texteNonVide(categorie.nom) ||
             !optionBoolValide(categorie, 'archivee') ||
             !optionBoolValide(categorie, 'suiviEvolution') ||
-            (categorie.couleur !== undefined && !couleurValide(categorie.couleur)) ||
-            !optionTexteValide(categorie, 'groupe')) return null;
+            (categorie.couleur !== undefined && !couleurValide(categorie.couleur))) return null;
+        // Les anciens exports peuvent encore contenir un « groupe » : on l'ignore.
+        const { groupe, ...categorieSansGroupe } = categorie;
         return {
-          ...categorie,
+          ...categorieSansGroupe,
           nom: categorie.nom.trim(),
           couleur: categorie.couleur ||
             couleurCategorieParDefaut(categorie.nom.trim(), index),
