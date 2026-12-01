@@ -1354,6 +1354,20 @@ function supprimerOperation(id, type) {
   rendreBilan();
 }
 
+// Supprime un ticket et ses dépenses agrégées ; renvoie false si rien n'a été supprimé.
+function supprimerTicket(id) {
+  const ticket = tickets.find((x) => x.id === id);
+  if (!ticket || !confirm('Supprimer « ' + ticket.magasin + ' » et les dépenses qui en découlent ?')) {
+    return false;
+  }
+  tickets = tickets.filter((x) => x.id !== id);
+  depenses = depenses.filter((d) => d.ticketId !== id);
+  sauvegarder();
+  rafraichirTout();
+  afficherOnglet('historique');
+  return true;
+}
+
 /* ---------- 9. ONGLET BILAN ---------- */
 
 // Une carte = titre + barres horizontales (CSS pur, pas de bibliothèque).
@@ -4063,15 +4077,7 @@ function demarrer() {
     simuAideVisible = false;
     $('simu-aide').hidden = true;
   });
-  $('bouton-simu-supprimer').addEventListener('click', () => {
-    const t = tickets.find((x) => x.id === simuTicketEnEdition);
-    if (!t || !confirm('Supprimer « ' + t.magasin + ' » et les dépenses qui en découlent ?')) return;
-    tickets = tickets.filter((x) => x.id !== simuTicketEnEdition);
-    depenses = depenses.filter((d) => d.ticketId !== simuTicketEnEdition);
-    sauvegarder();
-    rafraichirTout();
-    afficherOnglet('historique');
-  });
+  $('bouton-simu-supprimer').addEventListener('click', () => supprimerTicket(simuTicketEnEdition));
 
   // — Premier remplissage de l'écran
   chargerDepuisStockage();

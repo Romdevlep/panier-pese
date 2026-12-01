@@ -202,7 +202,7 @@ Décisions retenues :
 - [x] « Depuis le début » avec et sans solde initial verrouillé.
 - [x] Opération future exclue du réalisé et incluse une seule fois en projection.
 - [x] Récurrent rattrapé une seule fois et règles mensuelles/hebdomadaires.
-- [ ] Modification et suppression de ticket sans doublon ni dépense orpheline.
+- [x] Modification et suppression de ticket sans doublon ni dépense orpheline.
 - [x] Catégorie désactivée regroupée dans « Catégories non suivies ».
 - [x] Label toujours suivi.
 - [x] Export/import JSON à l'identique.
@@ -211,10 +211,7 @@ Décisions retenues :
 - [x] Navigation : saisie, abandon, retour à l'écran précédent.
 - [ ] Parcours clavier complet.
 
-La modification de ticket est testée ; sa suppression ne l'est pas encore, car
-son code vit dans un gestionnaire d'événement de `demarrer()`. Elle deviendra
-testable lorsqu'elle sera extraite en fonction pendant la phase D. Le parcours
-clavier dépend des travaux d'accessibilité, non réalisés.
+Le parcours clavier dépend des travaux d'accessibilité, non réalisés.
 
 ## Préparation de la phase D
 
@@ -262,6 +259,6 @@ Ces fonctions mériteront des commentaires pédagogiques détaillés :
   l'arrivée de la capture/OCR.
 - Les tests des dates, périodes du bilan, projection, import/export JSON,
   imports corrompus et navigation sont dans `tests/prerequis-phase-d.test.js`.
-- Vérifications : 43 tests Node.js, syntaxe JavaScript et hash de cache `app.js`
+- Vérifications : 44 tests Node.js, syntaxe JavaScript et hash de cache `app.js`
   dans `index.html`. Sous Windows avec `core.autocrlf`, le test du hash ne passe
   que si `app.js` est lu avec des fins de ligne LF.

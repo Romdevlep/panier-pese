@@ -214,6 +214,33 @@ test('modifier un ticket remplace ses dépenses sans doublon ni dépense orpheli
   assert.equal(exec("depenses.every((d) => !d.ticketId || tickets.some((t) => t.id === d.ticketId))"), true);
 });
 
+test('supprimer un ticket retire ses dépenses sans toucher aux autres, et respecte l’annulation', () => {
+  const { exec } = application();
+  exec(`
+    sauvegarder = () => true;
+    rafraichirTout = () => {};
+    afficherOnglet = () => {};
+    tickets = [
+      {id:'t1', magasin:'Magasin', lignes:[]},
+      {id:'t2', magasin:'Autre', lignes:[]}
+    ];
+    depenses = [
+      {id:'d1', montant:100, ticketId:'t1'},
+      {id:'d2', montant:200, ticketId:'t1'},
+      {id:'d3', montant:300, ticketId:'t2'},
+      {id:'d4', montant:400}
+    ];
+  `);
+  assert.equal(exec("supprimerTicket('absent')"), false);
+  exec('confirm = () => false');
+  assert.equal(exec("supprimerTicket('t1')"), false);
+  assert.equal(exec('tickets.length + depenses.length'), 6);
+  exec('confirm = () => true');
+  assert.equal(exec("supprimerTicket('t1')"), true);
+  assert.equal(exec("tickets.map((t) => t.id).join(',')"), 't2');
+  assert.equal(exec("depenses.map((d) => d.id).join(',')"), 'd3,d4');
+});
+
 test('« Catégories non suivies » regroupe seulement les catégories désactivées du mois', () => {
   const { exec } = application();
   exec(`
