@@ -13,33 +13,33 @@ test.
 
 ### Persistance
 
-- [ ] Remplacer les écritures `localStorage` successives par un stockage atomique.
-- [ ] Gérer les erreurs de quota ou d'écriture sans laisser des données
+- [x] Remplacer les écritures `localStorage` successives par un stockage atomique.
+- [x] Gérer les erreurs de quota ou d'écriture sans laisser des données
       partiellement enregistrées.
-- [ ] Conserver une sauvegarde précédente ou afficher clairement l'échec.
-- [ ] Prévoir une enveloppe de données versionnée pour les migrations.
-- [ ] Valider la forme des données chargées, pas seulement la syntaxe JSON.
+- [x] Conserver une sauvegarde précédente ou afficher clairement l'échec.
+- [x] Prévoir une enveloppe de données versionnée pour les migrations.
+- [x] Valider la forme des données chargées, pas seulement la syntaxe JSON.
 
 Point concerné : `sauvegarder()` et `chargerDepuisStockage()` dans `app.js`.
 
 ### Montants
 
-- [ ] Exiger un montant strictement positif.
-- [ ] Centraliser la conversion en centimes entiers.
-- [ ] Refuser les valeurs trop grandes et les nombres non sûrs.
-- [ ] Appliquer la même validation aux dépenses, revenus, récurrents, solde
+- [x] Exiger un montant strictement positif.
+- [x] Centraliser la conversion en centimes entiers.
+- [x] Refuser les valeurs trop grandes et les nombres non sûrs.
+- [x] Appliquer la même validation aux dépenses, revenus, récurrents, solde
       initial et imports.
-- [ ] Ajouter des tests sur les montants limites et les décimales.
+- [x] Ajouter des tests sur les montants limites et les décimales.
 
 Point concerné : `parseMontant()` dans `app.js`.
 
 ### Export CSV
 
-- [ ] Échapper correctement les guillemets et retours à la ligne.
-- [ ] Échapper les séparateurs présents dans toutes les colonnes.
-- [ ] Protéger les cellules contre les formules Excel commençant par
+- [x] Échapper correctement les guillemets et retours à la ligne.
+- [x] Échapper les séparateurs présents dans toutes les colonnes.
+- [x] Protéger les cellules contre les formules Excel commençant par
       `=`, `+`, `-`, `@` ou une tabulation.
-- [ ] Tester un round-trip avec accents, point-virgules, guillemets et notes
+- [x] Tester un round-trip avec accents, point-virgules, guillemets et notes
       multilignes.
 
 Point concerné : `exporterCSV()` dans `app.js`.
@@ -48,78 +48,98 @@ Point concerné : `exporterCSV()` dans `app.js`.
 
 ### Données simulées et données de test
 
-- [ ] Ne plus marquer automatiquement un ticket simulé manuellement avec
+- [x] Ne plus marquer automatiquement un ticket simulé manuellement avec
       `source: 'test'`.
-- [ ] Distinguer « simulation », « donnée de démonstration » et « vraie donnée ».
-- [ ] Éviter qu'un ticket créé par l'utilisateur soit supprimé par « Retirer les
+- [x] Distinguer « simulation », « donnée de démonstration » et « vraie donnée ».
+- [x] Éviter qu'un ticket créé par l'utilisateur soit supprimé par « Retirer les
       données de test ».
 
 Point concerné : `validerTicketSimule()` dans `app.js`.
+Les nouveaux tickets simulés utilisent `source: 'simulation'`, les données
+générées utilisent `source: 'demo'`, et les tickets modifiés deviennent
+`source: 'manuelle'`. Les anciens tickets `source: 'test'` sont conservés au
+nettoyage, car l'ancien code attribuait cette provenance aux tickets simulés
+par l'utilisateur aussi bien qu'aux tickets de démonstration.
 
 ### Import JSON
 
-- [ ] Valider les références entre dépenses, tickets, catégories et labels.
-- [ ] Vérifier que le total d'un ticket correspond à ses lignes catégorisées.
-- [ ] Détecter les tickets sans dépenses associées et les dépenses orphelines.
-- [ ] Produire un rapport clair des éléments rejetés ou incohérents.
-- [ ] Garantir un round-trip fidèle : export, effacement, import.
+- [x] Valider les références entre dépenses, tickets, catégories et labels.
+- [x] Vérifier que le total d'un ticket correspond à ses lignes catégorisées.
+- [x] Détecter les tickets sans dépenses associées et les dépenses orphelines.
+- [x] Produire un rapport clair des éléments rejetés ou incohérents.
+- [x] Garantir un round-trip fidèle : export, effacement, import.
 
 Point concerné : `importerJSON()` dans `app.js`.
 
 ### Tickets
 
-- [ ] Afficher la date et le montant total dans la fiche ticket.
-- [ ] Afficher le total catégorisé et le total non catégorisé.
-- [ ] Permettre de modifier le magasin et la date d'un ticket.
+- [x] Afficher la date et le montant total dans la fiche ticket.
+- [x] Afficher le total catégorisé et le total non catégorisé.
+- [x] Permettre de modifier le magasin et la date d'un ticket.
 - [ ] Permettre plusieurs photos rapprochées à l'avenir.
 - [ ] Détecter les lignes qui se chevauchent entre deux photos.
-- [ ] Ne pas supprimer automatiquement les doublons ambigus.
+- [x] Ne pas supprimer automatiquement les doublons ambigus.
 
 Points concernés : `ouvrirFicheTicket()`, `rendreSimulation()` et
 `validerTicketSimule()` dans `app.js`.
+Les photos et leur détection de chevauchement restent en attente de la
+fonctionnalité de capture/OCR ; le modèle courant ne contient pas de photos.
 
 ### Historique
 
-- [ ] Rechercher également dans les lignes des tickets.
-- [ ] Inclure les catégories, labels et notes dans cette recherche.
-- [ ] Ajouter une indication « À venir » aux tickets futurs.
+- [x] Rechercher également dans les lignes des tickets.
+- [x] Inclure les catégories, labels et notes dans cette recherche.
+- [x] Ajouter une indication « À venir » aux tickets futurs.
 
 Point concerné : `rendreHistorique()` dans `app.js`.
 
 ### Évolution et répartition
 
-- [ ] Décider définitivement si le filtre des catégories non suivies doit
+- [x] Décider définitivement si le filtre des catégories non suivies doit
       concerner uniquement l'évolution ou également la répartition.
-- [ ] Conserver une définition unique, documentée, de l'option « Catégories non
+- [x] Conserver une définition unique, documentée, de l'option « Catégories non
       suivies ».
-- [ ] Vérifier que le choix d'une période n'altère pas les options d'évolution
+- [x] Vérifier que le choix d'une période n'altère pas les options d'évolution
       disponibles.
-- [ ] Documenter les comportements attendus pour les catégories archivées.
+- [x] Documenter les comportements attendus pour les catégories archivées.
+
+Décision : « Catégories non suivies » filtre uniquement la courbe d'évolution ;
+la répartition détaille toujours toutes les catégories. Les options de la courbe
+dépendent du catalogue et du réglage « Suivie », jamais de la période affichée.
+Une catégorie archivée reste dans l'historique et les répartitions ; elle reste
+également disponible dans l'évolution si elle est suivie, avec la mention
+« archivée », mais n'est plus proposée pour une nouvelle saisie.
 
 ## Nettoyage du code
 
-- [ ] Supprimer ou remplacer la fonction `montrerToast()` devenue volontairement
+- [x] Supprimer ou remplacer la fonction `montrerToast()` devenue volontairement
       inactive.
-- [ ] Supprimer les appels inutiles laissés depuis l'ancien système de toasts.
-- [ ] Revoir les noms de variables mélangeant `solde`, `balance`, `revenu` et
+- [x] Supprimer les appels inutiles laissés depuis l'ancien système de toasts.
+- [x] Revoir les noms de variables mélangeant `solde`, `balance`, `revenu` et
       `rentrée`.
-- [ ] Garder le terme `abonnement` uniquement dans le modèle interne si
+- [x] Garder le terme `abonnement` uniquement dans le modèle interne si
       l'interface continue d'afficher « Récurrent ».
-- [ ] Vérifier que les constantes et textes liés aux tests sont clairement
+- [x] Vérifier que les constantes et textes liés aux tests sont clairement
       isolés du fonctionnement utilisateur.
 
 ## Stratégie de réorganisation
 
 ### Avant de terminer la phase C
 
-- [ ] Réaliser une relecture légère sans grande refactorisation.
-- [ ] Renommer les variables ou fonctions dont le rôle est ambigu.
-- [ ] Supprimer le code mort et les branches temporaires devenues inutiles.
-- [ ] Extraire seulement les petits calculs et helpers vraiment réutilisés.
-- [ ] Ajouter des commentaires pédagogiques sur les notions déjà stabilisées.
-- [ ] Éviter de déplacer massivement du code tant que le stockage et les tickets
+- [x] Réaliser une relecture légère sans grande refactorisation.
+- [x] Renommer les variables ou fonctions dont le rôle est ambigu.
+- [x] Supprimer le code mort et les branches temporaires devenues inutiles.
+- [x] Extraire seulement les petits calculs et helpers vraiment réutilisés.
+- [x] Ajouter des commentaires pédagogiques sur les notions déjà stabilisées.
+- [x] Éviter de déplacer massivement du code tant que le stockage et les tickets
       évoluent encore.
-- [ ] Faire accompagner chaque nettoyage important par un test de non-régression.
+- [x] Faire accompagner chaque nettoyage important par un test de non-régression.
+
+Relecture effectuée sans déplacement de modules. Les wrappers non utilisés ont
+été supprimés, `bornesMoisGlissant()` corrige un nom ambigu/mal orthographié,
+et les calculs stables de solde, périodes, évolution, récurrences, projection,
+navigation, import et tickets reçoivent des commentaires d'intention. Aucun
+nouveau helper de calcul n'était justifié par un usage réellement partagé.
 
 ### Pendant la phase D
 
@@ -164,9 +184,9 @@ Termes retenus :
 - **Récurrent** : libellé utilisateur pour un abonnement.
 - **Suivie** : catégorie proposée dans l'évolution.
 
-Décisions à confirmer :
+Décisions retenues :
 
-- [ ] Remplacer « Acheter » par « Pris » ou « Marquer comme pris » dans la liste
+- [x] Remplacer « Acheter » par « Pris » ou « Marquer comme pris » dans la liste
       de courses, puisqu'aucune dépense n'est créée par cette action.
 - [x] Mettre `README.md` et `CAHIER-DES-CHARGES.md` en accord avec le fait que les
       labels sont désormais toujours suivis.
@@ -175,18 +195,18 @@ Décisions à confirmer :
 
 ## Tests à conserver pour la phase D
 
-- [ ] Montants positifs, décimales, centimes et entiers sûrs.
+- [x] Montants positifs, décimales, centimes et entiers sûrs.
 - [ ] Dates locales, fin de mois, 29 février, changement d'année.
 - [ ] Bilan calendaire, glissant et plage personnalisée.
 - [ ] Plage inversée normalisée automatiquement.
 - [ ] « Depuis le début » avec et sans solde initial verrouillé.
 - [ ] Opération future exclue du réalisé et incluse une seule fois en projection.
-- [ ] Récurrent rattrapé une seule fois et règles mensuelles/hebdomadaires.
+- [x] Récurrent rattrapé une seule fois et règles mensuelles/hebdomadaires.
 - [ ] Modification et suppression de ticket sans doublon ni dépense orpheline.
 - [ ] Catégorie désactivée regroupée dans « Catégories non suivies ».
-- [ ] Label toujours suivi.
+- [x] Label toujours suivi.
 - [ ] Export/import JSON à l'identique.
-- [ ] CSV avec caractères spéciaux et protection contre les formules.
+- [x] CSV avec caractères spéciaux et protection contre les formules.
 - [ ] Import corrompu, incomplet ou contenant des références invalides.
 - [ ] Navigation : saisie, abandon, retour à l'écran précédent.
 - [ ] Parcours clavier complet.
@@ -197,10 +217,10 @@ Décisions à confirmer :
 - [ ] Séparer les calculs purs du rendu DOM pour les rendre facilement testables.
 - [ ] Passer à IndexedDB/Dexie avec transactions.
 - [ ] Modéliser clairement les invariants entre ticket, lignes et dépenses.
-- [ ] Ajouter une convention de versionnement des sauvegardes.
+- [x] Ajouter une convention de versionnement des sauvegardes.
 - [ ] Prévoir la gestion des imports interrompus et des fichiers volumineux.
 - [ ] Prévoir la conservation d'une sauvegarde antérieure avant toute migration.
-- [ ] Éviter de mélanger provenance technique, données de test et données simulées.
+- [x] Éviter de mélanger provenance technique, données de test et données simulées.
 
 ## Zones à commenter pour apprendre le code
 
@@ -226,8 +246,14 @@ Ces fonctions mériteront des commentaires pédagogiques détaillés :
 
 ## État de la dernière vérification
 
-- Aucun fichier n'avait été modifié lors de la relecture initiale.
-- Le hash d'`app.js` était cohérent avec la version chargée par `index.html`.
-- Aucun diagnostic HTML, JavaScript ou CSS n'était remonté par l'éditeur.
-- Node.js n'était pas disponible dans l'environnement utilisé : les tests n'ont
-  pas pu être exécutés et devront être relancés avant la clôture de l'étape C.
+- La persistance, la validation des montants et l'export CSV de priorité haute
+  ainsi que les éléments applicables de priorité importante sont implémentés et
+  couverts par des tests ciblés.
+- Le nettoyage ciblé a retiré le toast inactif et ses appels, harmonisé les
+  libellés de courses/récurrents et couvert le parcours de liste de courses.
+- Les tests de montants, de récurrence, de labels suivis, d'export CSV et de
+  versionnement des sauvegardes sont présents dans la suite.
+- La gestion des photos et du chevauchement de lignes reste reportée jusqu'à
+  l'arrivée de la capture/OCR.
+- Vérifications : 29 tests Node.js, syntaxe JavaScript et hash de cache `app.js`
+  dans `index.html`.

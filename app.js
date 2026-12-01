@@ -12,6 +12,12 @@ const $ = (id) => document.getElementById(id);
 
 const CLE_DEPENSES       = 'pp_depenses';
 const CLE_CATEGORIES     = 'pp_categories';
+const CLE_SAUVEGARDE     = 'pp_sauvegarde';
+const CLE_SAUVEGARDE_PRECEDENTE = 'pp_sauvegarde_precedente';
+const VERSION_SAUVEGARDE = 1;
+const SOURCE_DEMO = 'demo';
+const SOURCE_SIMULATION = 'simulation';
+const SOURCE_MANUELLE = 'manuelle';
 const CLE_DERNIER_EXPORT = 'pp_dernier_export';
 const CLE_PREF_MOIS      = 'pp_pref_mois';
 const CLE_PREF_ACCUEIL   = 'pp_pref_accueil';
@@ -127,6 +133,7 @@ let simuMode = 'creation';      // 'creation' | 'consultation' | 'edition'
 let origineTicket = 'saisir';
 let origineSaisieTicket = 'saisir';
 let labels = [];       // { id, nom, couleur, archivee }
+let sauvegardePrecedenteConnue = null;
 let simuLabels = [];   // labels posés sur le ticket EN COURS de création/édition
 let bilanDimension = 'categorie';
 let simuEtatInitial = '';
@@ -298,7 +305,7 @@ function ouvrirCalendrierDate(champ, calendrier, bouton, dateMin, dateMax) {
 function abonnementValide(a) {
   return a && typeof a.id === 'string' && typeof a.nom === 'string' &&
     (a.type === 'depense' || a.type === 'revenu') &&
-    Number.isSafeInteger(a.montant) && a.montant > 0 &&
+    montantCentimesValide(a.montant) &&
     typeof a.categorieId === 'string' && dateValide(a.prochaineDate) &&
     ['hebdomadaire', 'mensuelle', 'annuelle'].includes(a.frequence);
 }
@@ -320,7 +327,7 @@ function bornesMoisCalendaire(mois) {
 
 // Mois glissant : du même jour du mois précédent (inclus) à aujourd'hui.
 // Si le mois précédent est plus court (31 → 28/30), on borne à son dernier jour.
-function bornesMoisGlignant() {
+function bornesMoisGlissant() {
   const auj = new Date();
   const debut = new Date(auj.getFullYear(), auj.getMonth() - 1, auj.getDate());
   if (debut.getDate() !== auj.getDate()) debut.setDate(0);
@@ -330,7 +337,7 @@ function bornesMoisGlignant() {
 // Bornes du « mois en cours », selon la préférence des Réglages.
 function bornesMoisCourant() {
   return prefMois() === 'glissant'
-    ? bornesMoisGlignant()
+    ? bornesMoisGlissant()
     : bornesMoisCalendaire(dateLocale().slice(0, 7));
 }
 
@@ -365,6 +372,8 @@ function dateMaxProjection() {
 }
 
 function soldeActuel() {
+  // Le solde initial est pris en fin de date : seules les opérations des jours
+  // strictement suivants, jusqu'à aujourd'hui inclus, modifient ce montant.
   const aujourdHui = dateLocale();
   let solde = soldeInitial;
   for (const depense of depenses) {
@@ -435,11 +444,19 @@ function formaterEuros(centimes) {
   return (centimes / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 }
 
-// '12,50' ou '12.50' → 1250 centimes. Renvoie null si invalide ou nul.
+function montantCentimesValide(montant, autoriserZero = false) {
+  return Number.isSafeInteger(montant) && (autoriserZero ? montant >= 0 : montant > 0);
+}
+
+// Convertit une saisie décimale en centimes sans passer par des flottants.
 function parseMontant(brut) {
-  const n = Number(String(brut).replace(',', '.'));
-  if (!isFinite(n) || n <= 0) return null;
-  return Math.round(n * 100);
+  const saisie = String(brut).trim();
+  const correspondance = /^(\d+)(?:[,.](\d{1,2}))?$/.exec(saisie);
+  if (!correspondance) return null;
+  const centimes = BigInt(correspondance[1]) * 100n +
+    BigInt((correspondance[2] || '').padEnd(2, '0') || '0');
+  if (centimes <= 0n || centimes > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  return Number(centimes);
 }
 
 // Minuscules, sans accents : rend la recherche tolérante ('intermarche' trouve 'Intermarché').
@@ -587,41 +604,169 @@ function creerBadge(texteCouleur, e) {
 
 /* ---------- 4. PERSISTANCE (localStorage) ---------- */
 
-function chargerDepuisStockage() {
-  try { depenses = JSON.parse(localStorage.getItem(CLE_DEPENSES)) ?? []; }
-  catch { depenses = []; }
-  try { revenus = JSON.parse(localStorage.getItem(CLE_REVENUS)) ?? []; }
-  catch { revenus = []; }
-  try { categories = JSON.parse(localStorage.getItem(CLE_CATEGORIES)) ?? []; }
-  catch { categories = []; }
-  try { categoriesRevenus = JSON.parse(localStorage.getItem(CLE_CATEGORIES_REVENUS)) ?? []; }
-  catch { categoriesRevenus = []; }
-  try { abonnements = (JSON.parse(localStorage.getItem(CLE_ABONNEMENTS)) ?? []).filter(abonnementValide); }
-  catch { abonnements = []; }
-  const soldeEnregistre = Number(localStorage.getItem(CLE_SOLDE_INITIAL));
-  soldeInitial = Number.isSafeInteger(soldeEnregistre) ? soldeEnregistre : 0;
-  const dateSoldeEnregistree = localStorage.getItem(CLE_DATE_SOLDE_INITIAL);
-  dateSoldeInitial = dateValide(dateSoldeEnregistree) && dateSoldeEnregistree <= dateLocale()
-    ? dateSoldeEnregistree : dateLocale();
-  const verrouSoldeEnregistre = localStorage.getItem(CLE_SOLDE_INITIAL_VERROUILLE);
-  soldeInitialVerrouille = verrouSoldeEnregistre === null
-    ? localStorage.getItem(CLE_SOLDE_INITIAL) !== null
-    : verrouSoldeEnregistre === 'true';
-  const horizonValeur = localStorage.getItem(CLE_HORIZON_PROJECTION);
-  const horizonEnregistre = horizonValeur === null ? NaN : Number(horizonValeur);
-  horizonProjection = normaliserHorizonProjection(horizonEnregistre);
-  try { tickets = JSON.parse(localStorage.getItem(CLE_TICKETS)) ?? []; }
-  catch { tickets = []; }
+function donneesSauvegardeCourante() {
+  return {
+    depenses, revenus, categories, categoriesRevenus, abonnements,
+    soldeInitial, dateSoldeInitial, soldeInitialVerrouille,
+    horizonProjection, tickets, listeCourses, labels,
+  };
+}
+
+function categorieStockeeValide(categorie) {
+  return categorie && typeof categorie.id === 'string' && categorie.id.trim().length > 0 &&
+    typeof categorie.nom === 'string' &&
+    (categorie.archivee === undefined || typeof categorie.archivee === 'boolean');
+}
+
+function operationStockeeValide(operation) {
+  return operation && typeof operation.id === 'string' && operation.id.trim().length > 0 &&
+    dateValide(operation.date) && montantCentimesValide(operation.montant) &&
+    typeof operation.categorieId === 'string' &&
+    operation.categorieId.trim().length > 0 &&
+    (operation.note === undefined || typeof operation.note === 'string') &&
+    (operation.labels === undefined ||
+      (Array.isArray(operation.labels) &&
+        operation.labels.every((id) => typeof id === 'string' && id.trim().length > 0)));
+}
+
+function ticketStockeValide(ticket) {
+  return ticket && typeof ticket.id === 'string' && ticket.id.trim().length > 0 &&
+    typeof ticket.magasin === 'string' && dateValide(ticket.date) &&
+    Array.isArray(ticket.lignes) && ticket.lignes.every((ligne) =>
+      ligne && typeof ligne === 'object' && !Array.isArray(ligne) &&
+      typeof ligne.id === 'string' && ligne.id.trim().length > 0 &&
+      typeof ligne.label === 'string' &&
+      montantCentimesValide(ligne.cents));
+}
+
+function produitStockeValide(produit) {
+  return produit && typeof produit.id === 'string' && produit.id.trim().length > 0 &&
+    typeof produit.libelle === 'string' && typeof produit.quantite === 'string' &&
+    typeof produit.achete === 'boolean';
+}
+
+function donneesSauvegardeValides(donnees) {
+  const estObjet = (valeur) => valeur && typeof valeur === 'object' && !Array.isArray(valeur);
+  const collectionValide = (valeur, valider) =>
+    Array.isArray(valeur) && valeur.every((element) => estObjet(element) && valider(element));
+
+  return estObjet(donnees) &&
+    collectionValide(donnees.depenses, operationStockeeValide) &&
+    collectionValide(donnees.revenus, operationStockeeValide) &&
+    collectionValide(donnees.categories, categorieStockeeValide) &&
+    collectionValide(donnees.categoriesRevenus, categorieStockeeValide) &&
+    collectionValide(donnees.abonnements, abonnementValide) &&
+    montantCentimesValide(donnees.soldeInitial, !donnees.soldeInitialVerrouille) &&
+    dateValide(donnees.dateSoldeInitial) &&
+    typeof donnees.soldeInitialVerrouille === 'boolean' &&
+    Number.isInteger(donnees.horizonProjection) &&
+    donnees.horizonProjection >= 1 && donnees.horizonProjection <= 12 &&
+    collectionValide(donnees.tickets, ticketStockeValide) &&
+    collectionValide(donnees.listeCourses, produitStockeValide) &&
+    collectionValide(donnees.labels, categorieStockeeValide);
+}
+
+function lireEnveloppeSauvegarde(texte) {
+  if (texte === null) return null;
   try {
-    listeCourses = (JSON.parse(localStorage.getItem(CLE_LISTE_COURSES)) ?? [])
+    const enveloppe = JSON.parse(texte);
+    return enveloppe && enveloppe.version === VERSION_SAUVEGARDE &&
+      donneesSauvegardeValides(enveloppe.donnees) ? enveloppe : null;
+  } catch {
+    return null;
+  }
+}
+
+function appliquerDonneesSauvegarde(donnees) {
+  ({
+    depenses, revenus, categories, categoriesRevenus, abonnements,
+    soldeInitial, dateSoldeInitial, soldeInitialVerrouille,
+    horizonProjection, tickets, listeCourses, labels,
+  } = donnees);
+}
+
+function afficherErreurSauvegarde(erreur) {
+  console.error('Échec de la sauvegarde locale.', erreur);
+  alert('La sauvegarde locale a échoué. Les modifications ne sont pas enregistrées. ' +
+    'Vérifie l’espace disponible dans le navigateur et exporte tes données.');
+}
+
+function chargerDepuisStockage() {
+  // La sauvegarde en enveloppe est la source canonique ; les clés séparées
+  // ne sont consultées qu'en absence de sauvegarde valide pour migrer l'existant.
+  const texteSauvegarde = localStorage.getItem(CLE_SAUVEGARDE);
+  const enveloppe = lireEnveloppeSauvegarde(texteSauvegarde);
+  const textePrecedent = localStorage.getItem(CLE_SAUVEGARDE_PRECEDENTE);
+  const enveloppePrecedente = lireEnveloppeSauvegarde(textePrecedent);
+  if (enveloppe) {
+    appliquerDonneesSauvegarde(enveloppe.donnees);
+    sauvegardePrecedenteConnue = texteSauvegarde;
+  } else if (enveloppePrecedente) {
+    appliquerDonneesSauvegarde(enveloppePrecedente.donnees);
+    sauvegardePrecedenteConnue = textePrecedent;
+    console.warn('Sauvegarde principale invalide : restauration de la version précédente.');
+  } else {
+    const lireTableau = (cle) => {
+      const valeur = localStorage.getItem(cle);
+      if (valeur === null) return [];
+      try {
+        const resultat = JSON.parse(valeur);
+        return Array.isArray(resultat) ? resultat : [];
+      } catch {
+        return [];
+      }
+    };
+    depenses = lireTableau(CLE_DEPENSES);
+    revenus = lireTableau(CLE_REVENUS);
+    categories = lireTableau(CLE_CATEGORIES);
+    categoriesRevenus = lireTableau(CLE_CATEGORIES_REVENUS);
+    abonnements = lireTableau(CLE_ABONNEMENTS).filter(abonnementValide);
+    tickets = lireTableau(CLE_TICKETS);
+    listeCourses = lireTableau(CLE_LISTE_COURSES)
       .filter((produit) => produit && typeof produit.id === 'string' &&
         typeof produit.libelle === 'string' && typeof produit.quantite === 'string' &&
         typeof produit.achete === 'boolean');
-  } catch { listeCourses = []; }
-  try { labels = JSON.parse(localStorage.getItem(CLE_LABELS)) ?? []; }
-  catch { labels = []; }
+    labels = lireTableau(CLE_LABELS);
+    const soldeEnregistre = Number(localStorage.getItem(CLE_SOLDE_INITIAL));
+    soldeInitial = montantCentimesValide(soldeEnregistre, true) ? soldeEnregistre : 0;
+    const dateSoldeEnregistree = localStorage.getItem(CLE_DATE_SOLDE_INITIAL);
+    dateSoldeInitial = dateValide(dateSoldeEnregistree) && dateSoldeEnregistree <= dateLocale()
+      ? dateSoldeEnregistree : dateLocale();
+    const verrouSoldeEnregistre = localStorage.getItem(CLE_SOLDE_INITIAL_VERROUILLE);
+    soldeInitialVerrouille = verrouSoldeEnregistre === null
+      ? localStorage.getItem(CLE_SOLDE_INITIAL) !== null
+      : verrouSoldeEnregistre === 'true';
+    if (soldeInitialVerrouille && !montantCentimesValide(soldeInitial)) {
+      soldeInitial = 0;
+      soldeInitialVerrouille = false;
+    }
+    const horizonValeur = localStorage.getItem(CLE_HORIZON_PROJECTION);
+    const horizonEnregistre = horizonValeur === null ? NaN : Number(horizonValeur);
+    horizonProjection = normaliserHorizonProjection(horizonEnregistre);
+    sauvegardePrecedenteConnue = texteSauvegarde;
+  }
+
+  if (!donneesSauvegardeValides(donneesSauvegardeCourante())) {
+    console.error('Données locales invalides ; les valeurs incorrectes ont été écartées.');
+    depenses = depenses.filter((item) => item && operationStockeeValide(item));
+    revenus = revenus.filter((item) => item && operationStockeeValide(item));
+    categories = categories.filter((item) => item && categorieStockeeValide(item));
+    categoriesRevenus = categoriesRevenus.filter((item) => item && categorieStockeeValide(item));
+    abonnements = abonnements.filter(abonnementValide);
+    tickets = tickets.filter((item) => item && ticketStockeValide(item));
+    listeCourses = listeCourses.filter((item) => item && produitStockeValide(item));
+    labels = labels.filter((item) => item && categorieStockeeValide(item));
+    if (!montantCentimesValide(soldeInitial, true)) soldeInitial = 0;
+    if (soldeInitialVerrouille && !montantCentimesValide(soldeInitial)) {
+      soldeInitial = 0;
+      soldeInitialVerrouille = false;
+    }
+    if (!dateValide(dateSoldeInitial)) dateSoldeInitial = dateLocale();
+    if (typeof soldeInitialVerrouille !== 'boolean') soldeInitialVerrouille = false;
+    horizonProjection = normaliserHorizonProjection(horizonProjection);
+  }
   const paletteSemantiqueAppliquee =
-    localStorage.getItem(CLE_PALETTE_SEMANTIQUE) === '1';
+    enveloppe !== null || localStorage.getItem(CLE_PALETTE_SEMANTIQUE) === '1';
   let paletteMigree = false;
   if (labels.length === 0) {
     labels = LABELS_DEPART.map((nom, i) => ({
@@ -657,26 +802,27 @@ function chargerDepuisStockage() {
       paletteMigree = true;
     }
   });
-  if (paletteMigree || !paletteSemantiqueAppliquee) {
-    localStorage.setItem(CLE_CATEGORIES, JSON.stringify(categories));
-    localStorage.setItem(CLE_LABELS, JSON.stringify(labels));
-    localStorage.setItem(CLE_PALETTE_SEMANTIQUE, '1');
-  }
+  if (paletteMigree || !paletteSemantiqueAppliquee) sauvegarder();
 }
 
 function sauvegarder() {
-  localStorage.setItem(CLE_DEPENSES, JSON.stringify(depenses));
-  localStorage.setItem(CLE_REVENUS, JSON.stringify(revenus));
-  localStorage.setItem(CLE_CATEGORIES, JSON.stringify(categories));
-  localStorage.setItem(CLE_CATEGORIES_REVENUS, JSON.stringify(categoriesRevenus));
-  localStorage.setItem(CLE_ABONNEMENTS, JSON.stringify(abonnements));
-  localStorage.setItem(CLE_SOLDE_INITIAL, String(soldeInitial));
-  localStorage.setItem(CLE_DATE_SOLDE_INITIAL, dateSoldeInitial);
-  localStorage.setItem(CLE_SOLDE_INITIAL_VERROUILLE, String(soldeInitialVerrouille));
-  localStorage.setItem(CLE_HORIZON_PROJECTION, String(horizonProjection));
-  localStorage.setItem(CLE_TICKETS, JSON.stringify(tickets));
-  localStorage.setItem(CLE_LISTE_COURSES, JSON.stringify(listeCourses));
-  localStorage.setItem(CLE_LABELS, JSON.stringify(labels));
+  try {
+    // Une seule clé contient tout l'état : localStorage remplace cette valeur
+    // d'un bloc, ce qui évite de mélanger des versions de collections différentes.
+    const enveloppe = JSON.stringify({
+      version: VERSION_SAUVEGARDE,
+      donnees: donneesSauvegardeCourante(),
+    });
+    if (sauvegardePrecedenteConnue !== null) {
+      localStorage.setItem(CLE_SAUVEGARDE_PRECEDENTE, sauvegardePrecedenteConnue);
+    }
+    localStorage.setItem(CLE_SAUVEGARDE, enveloppe);
+    sauvegardePrecedenteConnue = enveloppe;
+    return true;
+  } catch (erreur) {
+    afficherErreurSauvegarde(erreur);
+    return false;
+  }
 }
 
 function mettreAJourFormulaireSoldeInitial() {
@@ -691,8 +837,6 @@ function mettreAJourFormulaireSoldeInitial() {
     ? 'Verrouillé : solde enregistré au ' + dateCourte(dateSoldeInitial) + ', en fin de journée.'
     : 'Le montant et la date seront verrouillés après enregistrement.';
 }
-
-function montrerToast() {}
 
 /* ---------- 6. NAVIGATION PAR ONGLETS ---------- */
 
@@ -710,6 +854,8 @@ let dernierOngletBudget = null;
 let dernierOngletCourses = 'liste-courses';
 
 function afficherOnglet(nom) {
+  // Garder le dernier sous-onglet de chaque mode permet de quitter puis
+  // reprendre Courses ou Budget sans imposer un écran de départ fixe.
   if (!ONGLET_REGLAGES.has(nom)) ongletAvantReglages = nom;
   const mode = MODE_PAR_ONGLET[nom] || null;
   if (mode === 'budget') dernierOngletBudget = nom;
@@ -816,16 +962,15 @@ function rendreListeCourses() {
     const valider = document.createElement('button');
     valider.type = 'button';
     valider.className = 'course-validation';
-    valider.textContent = produit.achete ? 'Rétablir' : 'Acheter';
+    valider.textContent = produit.achete ? 'Rétablir' : 'Marquer comme pris';
     valider.setAttribute('aria-label',
-      (produit.achete ? 'Rétablir ' : 'Valider l’achat de ') + produit.libelle);
+      (produit.achete ? 'Rétablir ' : 'Marquer comme pris : ') + produit.libelle);
     valider.addEventListener('click', () => {
       if (!produit.achete &&
-          !confirm('Confirmer l’achat de « ' + produit.libelle + ' » ?')) return;
+          !confirm('Marquer « ' + produit.libelle + ' » comme pris ?')) return;
       produit.achete = !produit.achete;
       sauvegarder();
       rendreListeCourses();
-      montrerToast(produit.achete ? 'Achat confirmé ✔' : 'Produit remis dans la liste');
     });
 
     ligne.appendChild(details);
@@ -843,7 +988,6 @@ function rendreListeCourses() {
     listeCourses = listeCourses.filter((produit) => !produit.achete);
     sauvegarder();
     rendreListeCourses();
-    montrerToast(achetes + ' produit(s) acheté(s) retiré(s) ✔');
   });
   conteneur.appendChild(vider);
 }
@@ -853,14 +997,14 @@ function rendreAccueil() {
   const bornes = bornesMoisCourant();
   const revenusMois = revenuSurPeriode(bornes);
   const depensesMois = totalSurPeriode(bornes);
-  const balance = revenusMois - depensesMois;
+  const balanceMois = revenusMois - depensesMois;
   $('accueil-budget-mois').textContent = prefMois() === 'glissant'
     ? 'Balance ' + libellePeriode(bornes)
     : 'Balance de ' + libelleMois(dateLocale().slice(0, 7));
-  const solde = $('accueil-budget-solde');
-  solde.textContent = formaterSolde(balance);
-  solde.classList.toggle('positif', balance > 0);
-  solde.classList.toggle('negatif', balance < 0);
+  const elementBalance = $('accueil-budget-solde');
+  elementBalance.textContent = formaterSolde(balanceMois);
+  elementBalance.classList.toggle('positif', balanceMois > 0);
+  elementBalance.classList.toggle('negatif', balanceMois < 0);
   $('accueil-budget-revenus').textContent = 'Revenus : ' + formaterEuros(revenusMois);
   $('accueil-budget-depenses').textContent = 'Dépenses : ' + formaterEuros(depensesMois);
 
@@ -992,7 +1136,8 @@ function terminerEdition(avecFocus) {
   if (avecFocus) $('champ-montant').focus();
 }
 
-// Abandonner une modification ramène à la fiche de l'opération, sans rien enregistrer.
+// terminerEdition restaure d'abord le formulaire ; rouvrir ensuite la fiche
+// relit l'objet original, car les champs de modification sont une copie.
 function annulerModificationOperation() {
   const id = editionEnCours;
   const type = editionType;
@@ -1042,8 +1187,6 @@ function modifierOperation(id, type) {
   $('bouton-annuler').hidden = false;
   afficherOnglet('saisir');
 }
-
-function modifierDepense(id) { modifierOperation(id, 'depense'); }
 
 // Total affiché sous le titre : suit la préférence calendaire / glissant.
 function afficherTotalMois() {
@@ -1102,8 +1245,6 @@ function construireLigneOperation(d, type) {
   return ligne;
 }
 
-function construireLigneDepense(d) { return construireLigneOperation(d, 'depense'); }
-
 function rendreHistorique() {
   const recherche = normaliser($('champ-recherche').value);
   const conteneur = $('liste-depenses');
@@ -1124,11 +1265,10 @@ function rendreHistorique() {
   let trouvees = 0;
   for (const e of entrees) {
     if (e.type === 'depense' || e.type === 'revenu') {
-      const cat = categorieOperation(e.type, e.objet.categorieId);
-      const nomCat = cat ? cat.nom : '';
-      if (recherche && !normaliser(nomCat + ' ' + (e.objet.note || '')).includes(recherche)) continue;
+      if (recherche &&
+          !normaliser(texteRechercheOperation(e.type, e.objet)).includes(recherche)) continue;
     } else {
-      if (recherche && !normaliser(e.objet.magasin).includes(recherche)) continue;
+      if (recherche && !normaliser(texteRechercheTicket(e.objet)).includes(recherche)) continue;
     }
     trouvees++;
     const mois = e.objet.date.slice(0, 7);
@@ -1147,6 +1287,23 @@ function rendreHistorique() {
     conteneur.innerHTML = '<p class="vide">Aucune saisie' +
       (recherche ? ' pour cette recherche' : '') + '.</p>';
   }
+}
+
+function texteRechercheOperation(type, operation) {
+  const categorie = categorieOperation(type, operation.categorieId);
+  const nomsLabels = (operation.labels || [])
+    .map((id) => labelParId(id)?.nom || '').join(' ');
+  return [categorie ? categorie.nom : '', nomsLabels, operation.note || ''].join(' ');
+}
+
+function texteRechercheTicket(ticket) {
+  const morceaux = [ticket.magasin, ticket.note || '', ...((ticket.labels || [])
+    .map((id) => labelParId(id)?.nom || ''))];
+  for (const ligne of ticket.lignes || []) {
+    morceaux.push(ligne.label, categorieParId(ligne.catId)?.nom || '');
+    for (const id of ligne.labels || []) morceaux.push(labelParId(id)?.nom || '');
+  }
+  return morceaux.join(' ');
 }
 
 // Une saisie ticket = UNE ligne récapitulative, cliquable vers la fiche.
@@ -1169,7 +1326,8 @@ function construireLigneTicket(t) {
   const jour = new Date(t.date + 'T12:00:00')
     .toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' });
   const info = document.createElement('small');
-  info.textContent = jour + ' · ' + t.lignes.length + ' lignes · toucher pour le détail';
+  info.textContent = (t.date > dateLocale() ? 'À venir · ' : '') +
+    jour + ' · ' + t.lignes.length + ' lignes · toucher pour le détail';
   quoi.appendChild(nom);
   quoi.appendChild(info);
 
@@ -1184,10 +1342,6 @@ function construireLigneTicket(t) {
   return ligne;
 }
 
-function supprimerDepense(id) {
-  supprimerOperation(id, 'depense');
-}
-
 function supprimerOperation(id, type) {
   const collection = type === 'revenu' ? revenus : depenses;
   const nom = type === 'revenu' ? 'revenu' : 'dépense';
@@ -1198,7 +1352,6 @@ function supprimerOperation(id, type) {
   afficherTotalMois();
   rendreHistorique();
   rendreBilan();
-  montrerToast(type === 'revenu' ? 'Revenu supprimé' : 'Dépense supprimée');
 }
 
 /* ---------- 9. ONGLET BILAN ---------- */
@@ -1277,53 +1430,8 @@ function construireCarteEvolution(lignes) {
   selectPerimetre.id = 'select-evolution-perimetre';
   selectPerimetre.setAttribute('aria-label', 'Périmètre de l’évolution');
   const parLabel = bilanDimension === 'label';
-  const b = bornesBilan();
-  const totauxCategories = new Map();
-  for (const depense of depenses) {
-    if (depense.date < b.debut || depense.date > b.fin || depense.date > dateLocale()) continue;
-    totauxCategories.set(depense.categorieId,
-      (totauxCategories.get(depense.categorieId) ?? 0) + depense.montant);
-  }
-  const totauxLabels = new Map();
-  for (const depense of depenses) {
-    if (depense.ticketId || depense.date < b.debut || depense.date > b.fin ||
-        depense.date > dateLocale()) continue;
-    for (const id of new Set(depense.labels || [])) {
-      totauxLabels.set(id, (totauxLabels.get(id) ?? 0) + depense.montant);
-    }
-  }
-  for (const ticket of tickets) {
-    if (ticket.date < b.debut || ticket.date > b.fin || ticket.date > dateLocale()) continue;
-    for (const ligne of ticket.lignes || []) {
-      for (const id of new Set([...(ticket.labels || []), ...(ligne.labels || [])])) {
-        totauxLabels.set(id, (totauxLabels.get(id) ?? 0) + ligne.cents);
-      }
-    }
-  }
-  const categoriesSuivies = categories
-    .filter((c) => c.suiviEvolution !== false && totauxCategories.has(c.id))
-    .sort((a, z) => totauxCategories.get(z.id) - totauxCategories.get(a.id));
-  const labelsSuivis = labels
-    .filter((l) => totauxLabels.has(l.id))
-    .sort((a, z) => totauxLabels.get(z.id) - totauxLabels.get(a.id));
-  if (!parLabel && categoriesSuivies.length) {
-    for (const categorie of categoriesSuivies) {
-      selectPerimetre.appendChild(new Option(
-        categorie.nom + (categorie.archivee ? ' (archivée)' : ''),
-        'categorie:' + categorie.id
-      ));
-    }
-  }
-  if (parLabel && labelsSuivis.length) {
-    for (const label of labelsSuivis) {
-      selectPerimetre.appendChild(new Option(
-        label.nom + (label.archivee ? ' (archivé)' : ''),
-        'label:' + label.id
-      ));
-    }
-  }
-  if (!parLabel) {
-    selectPerimetre.appendChild(new Option('Catégories non suivies', 'non-suivies'));
+  for (const option of optionsPerimetreEvolution(parLabel)) {
+    selectPerimetre.appendChild(new Option(option.nom, option.valeur));
   }
   if (![...selectPerimetre.options].some((option) => option.value === bilanPerimetre)) {
     bilanPerimetre = parLabel
@@ -1409,6 +1517,26 @@ function construireCarteEvolution(lignes) {
   return carte;
 }
 
+// Le filtre de suivi ne concerne que l'évolution ; les répartitions restent
+// exhaustives. Les options restent stables quelle que soit la période choisie.
+function optionsPerimetreEvolution(parLabel) {
+  if (parLabel) {
+    return labels.map((label) => ({
+      nom: label.nom + (label.archivee ? ' (archivé)' : ''),
+      valeur: 'label:' + label.id,
+    }));
+  }
+  return [
+    ...categories
+      .filter((categorie) => categorie.suiviEvolution !== false)
+      .map((categorie) => ({
+        nom: categorie.nom + (categorie.archivee ? ' (archivée)' : ''),
+        valeur: 'categorie:' + categorie.id,
+      })),
+    { nom: 'Catégories non suivies', valeur: 'non-suivies' },
+  ];
+}
+
 /* ----- État de la vue Bilan (non persisté : « Ce mois-ci » par défaut) ----- */
 let bilanMode    = 'mois-courant';             // 'mois-courant' | 'un-mois' | 'plage' | 'tout'
 let bilanMois    = dateLocale().slice(0, 7);   // sélecteur « un mois »
@@ -1417,7 +1545,8 @@ let bilanMoisFin = dateLocale().slice(0, 7);   // sélecteur « plage » fin
 let bilanPerimetre = 'non-suivies';
 let bilanEvolutionDuree = '6';
 
-// Bornes effectivement utilisées selon le mode.
+// Les mois choisis sont calendaires ; seul « Ce mois-ci » suit le réglage
+// calendaire/glissant. Une plage inclut ses deux bornes.
 function bornesBilan() {
   switch (bilanMode) {
     case 'un-mois': return bornesMoisCalendaire(bilanMois); // un mois précis = TOUJOURS calendaire
@@ -1428,6 +1557,8 @@ function bornesBilan() {
 }
 
 function totalMoisEvolution(mois) {
+  // Le graphique s'arrête à aujourd'hui et exclut les dépenses agrégées
+  // d'un ticket pour ne pas compter ses lignes une seconde fois.
   if (bilanPerimetre === 'tout') {
     return depenses
       .filter((d) => d.date.slice(0, 7) === mois && d.date <= dateLocale())
@@ -1597,14 +1728,9 @@ function rendreBilan() {
         parCategorie.set(d.categorieId, (parCategorie.get(d.categorieId) ?? 0) + d.montant);
       }
     }
-    let totalNonSuivi = 0;
     const lignes = [];
     for (const [id, cents] of parCategorie) {
       const cat = categorieParId(id);
-      if (cat && cat.suiviEvolution === false) {
-        totalNonSuivi += cents;
-        continue;
-      }
       lignes.push({
         libelle: cat ? cat.nom : '(catégorie supprimée)',
         couleur: cat ? couleurCategorie(cat) : '#9e9e9e',
@@ -1613,15 +1739,6 @@ function rendreBilan() {
       });
     }
     lignes.sort((a, x) => x.cents - a.cents);
-    if (totalNonSuivi > 0) {
-      lignes.push({
-        libelle: 'Catégories non suivies',
-        couleur: '#9e9e9e',
-        cents: totalNonSuivi,
-        complement: formaterEuros(totalNonSuivi) + ' (' +
-          Math.round((totalNonSuivi / total) * 100) + '%)',
-      });
-    }
     conteneurDepenses.appendChild(construireCarteBarres('Répartition', lignes));
   }
 
@@ -1747,6 +1864,8 @@ function prochaineDateAbonnement(regle, debut = dateLocale()) {
 }
 
 function enregistrerEcheancesArrivees() {
+  // La date déjà présente est la clé d'idempotence : une réouverture ne doit
+  // jamais dupliquer une échéance, mais doit quand même avancer son calendrier.
   const aujourdHui = dateLocale();
   let modifie = false;
   for (const abonnement of abonnements) {
@@ -1761,7 +1880,8 @@ function enregistrerEcheancesArrivees() {
         collection.push({
           id: nouvelId(), date, montant: abonnement.montant,
           categorieId: abonnement.categorieId, note: abonnement.nom,
-          source: abonnement.source === 'test' ? 'test' : 'abonnement',
+          source: abonnement.source === SOURCE_DEMO
+            ? SOURCE_DEMO : abonnement.source === 'test' ? 'test' : 'abonnement',
           abonnementId: abonnement.id, creeLe: new Date().toISOString(),
         });
       }
@@ -1818,6 +1938,8 @@ function construireCarteProjection() {
 
   const evenements = evenementsProjection();
   const fluxFuturs = evenements;
+  // Chaque événement n'impacte le solde qu'au premier point mensuel qui
+  // l'atteint ; il reste ensuite inclus dans tous les points suivants.
   const soldeDuJour = soldeActuel();
   const points = [{ date: dateLocale(), label: 'Aujourd’hui', montant: soldeDuJour }];
   let solde = soldeDuJour;
@@ -2417,32 +2539,39 @@ function exporterJSON() {
   );
   localStorage.setItem(CLE_DERNIER_EXPORT, dateLocale());
   rendreInfoExport();
-  montrerToast('Export JSON téléchargé ✔');
 }
 
 function exporterCSV() {
   // Sémicolons + virgule décimale + BOM UTF-8 : c'est la combinaison que
   // Excel FR ouvre proprement en double-cliquant le fichier.
-  const lignes = ['Type;Date;Montant (€);Catégorie;Note'];
+  const encoderCellule = (valeur) => {
+    const texte = String(valeur);
+    const protege = /^[=+\-@\t]/.test(texte) ? "'" + texte : texte;
+    return '"' + protege.replaceAll('"', '""') + '"';
+  };
+  const lignes = [[
+    'Type', 'Date', 'Montant (€)', 'Catégorie', 'Note',
+  ].map(encoderCellule).join(';')];
   const trie = [
     ...depenses.map((d) => ({ ...d, type: 'depense' })),
     ...revenus.map((r) => ({ ...r, type: 'revenu' })),
   ].sort((a, b) => a.date.localeCompare(b.date));
   for (const operation of trie) {
     const cat = categorieOperation(operation.type, operation.categorieId);
+    const montant = String(operation.montant).padStart(3, '0');
     lignes.push([
       operation.type === 'revenu' ? 'Revenu' : 'Dépense',
       operation.date,
-      (operation.montant / 100 * (operation.type === 'revenu' ? 1 : -1)).toFixed(2).replace('.', ','),
+      (operation.type === 'revenu' ? '' : '-') +
+        montant.slice(0, -2) + ',' + montant.slice(-2),
       cat ? cat.nom : '(supprimée)',
-      (operation.note || '').replaceAll(';', ','),
-    ].join(';'));
+      operation.note || '',
+    ].map(encoderCellule).join(';'));
   }
   telecharger(
     new Blob(['\ufeff' + lignes.join('\r\n')], { type: 'text/csv;charset=utf-8' }),
     'panier-pese-' + dateLocale() + '.csv'
   );
-  montrerToast('Export CSV téléchargé ✔');
 }
 
 async function importerJSON(fichier) {
@@ -2480,6 +2609,8 @@ async function importerJSON(fichier) {
       listeCourses: 0,
       labels: 0,
       abonnements: 0,
+      references: 0,
+      incoherences: 0,
     };
 
     function validerCollection(entrees, nom, valider) {
@@ -2497,6 +2628,8 @@ async function importerJSON(fichier) {
       return valides;
     }
 
+    // Les collections validées restent temporaires jusqu'à la confirmation :
+    // un import incohérent ne doit jamais remplacer les données courantes.
     const categoriesValides = validerCollection(donnees.categories, 'categories',
       (categorie, index) => {
         if (!categorie || typeof categorie !== 'object' || Array.isArray(categorie) ||
@@ -2527,11 +2660,15 @@ async function importerJSON(fichier) {
         return { ...categorie, nom: categorie.nom.trim(), archivee: categorie.archivee ?? false };
       }
     );
+    const idsCategories = new Set(categoriesValides.map((categorie) => categorie.id));
+    const idsCategoriesRevenus = new Set(
+      categoriesRevenusValides.map((categorie) => categorie.id)
+    );
 
     function validerOperation(operation) {
       if (!operation || typeof operation !== 'object' || Array.isArray(operation) ||
           !texteNonVide(operation.id) || !dateValide(operation.date) ||
-          !Number.isSafeInteger(operation.montant) || operation.montant <= 0 ||
+          !montantCentimesValide(operation.montant) ||
           !texteNonVide(operation.categorieId) ||
           !optionTexteValide(operation, 'note') ||
           !optionTexteValide(operation, 'source') ||
@@ -2574,6 +2711,25 @@ async function importerJSON(fichier) {
           delete valeur.suiviEvolution;
           return valeur;
         });
+    const idsLabels = new Set(labelsValides.map((label) => label.id));
+    const depensesAvecReferences = depensesCandidates.filter((depense) => {
+      if (!idsCategories.has(depense.categorieId) ||
+          (depense.labels || []).some((id) => !idsLabels.has(id))) {
+        rejetes.depenses++;
+        rejetes.references++;
+        return false;
+      }
+      return true;
+    });
+    const revenusAvecReferences = revenusValides.filter((revenu) => {
+      if (!idsCategoriesRevenus.has(revenu.categorieId) ||
+          (revenu.labels || []).some((id) => !idsLabels.has(id))) {
+        rejetes.revenus++;
+        rejetes.references++;
+        return false;
+      }
+      return true;
+    });
 
     const abonnementsValides = validerCollection(
       donnees.abonnements === undefined ? [] : donnees.abonnements,
@@ -2605,14 +2761,25 @@ async function importerJSON(fichier) {
         };
       }
     );
+    const abonnementsAvecReferences = abonnementsValides.filter((abonnement) => {
+      const categoriesDisponibles = abonnement.type === 'revenu'
+        ? idsCategoriesRevenus : idsCategories;
+      if (!categoriesDisponibles.has(abonnement.categorieId)) {
+        rejetes.abonnements++;
+        rejetes.references++;
+        return false;
+      }
+      return true;
+    });
 
-    const ticketsValides = validerCollection(
+    const ticketsCandidates = validerCollection(
       donnees.tickets === undefined ? [] : donnees.tickets, 'tickets',
       (ticket) => {
         if (!ticket || typeof ticket !== 'object' || Array.isArray(ticket) ||
             !texteNonVide(ticket.id) || !texteNonVide(ticket.magasin) ||
             !dateValide(ticket.date) || !Array.isArray(ticket.lignes) ||
             !ticket.lignes.length || (ticket.labels !== undefined && !listeIds(ticket.labels)) ||
+            !optionTexteValide(ticket, 'note') ||
             !optionTexteValide(ticket, 'source') ||
             !optionTexteValide(ticket, 'creeLe')) return null;
         const idsLignes = new Set();
@@ -2622,7 +2789,7 @@ async function importerJSON(fichier) {
           if (!ligne || typeof ligne !== 'object' || Array.isArray(ligne) ||
               !texteNonVide(ligne.id) || idsLignes.has(ligne.id) ||
               !texteNonVide(ligne.label) ||
-              !Number.isSafeInteger(ligne.cents) || ligne.cents <= 0 ||
+              !montantCentimesValide(ligne.cents) ||
               (ligne.catId !== undefined && ligne.catId !== null &&
                 !texteNonVide(ligne.catId)) ||
               (ligne.labels !== undefined && !listeIds(ligne.labels))) return null;
@@ -2646,6 +2813,17 @@ async function importerJSON(fichier) {
         };
       }
     );
+    const ticketsAvecReferences = ticketsCandidates.filter((ticket) => {
+      const referencesTicketValides = (ticket.labels || []).every((id) => idsLabels.has(id)) &&
+        ticket.lignes.every((ligne) =>
+          (ligne.catId === null || idsCategories.has(ligne.catId)) &&
+          (ligne.labels || []).every((id) => idsLabels.has(id)));
+      if (!referencesTicketValides) {
+        rejetes.tickets++;
+        rejetes.references++;
+      }
+      return referencesTicketValides;
+    });
 
     const listeCoursesValide = validerCollection(
       donnees.listeCourses === undefined ? [] : donnees.listeCourses,
@@ -2664,12 +2842,42 @@ async function importerJSON(fichier) {
       }
     );
 
-    // Une dépense comptable issue d'un ticket n'est utile que si ce ticket a
-    // lui aussi survécu à la validation ; sinon elle disparaîtrait de
-    // l'historique tout en restant incluse dans le bilan.
-    const idsTickets = new Set(ticketsValides.map((ticket) => ticket.id));
-    const depensesValides = depensesCandidates.filter((depense) => {
+    // Le ticket est la source détaillée ; ses dépenses sont une projection
+    // agrégée par catégorie. On exige leur égalité avant de garder les deux.
+    const idsTickets = new Set(ticketsAvecReferences.map((ticket) => ticket.id));
+    const depensesLieesCandidates = depensesAvecReferences.filter((depense) => {
       if (depense.ticketId && !idsTickets.has(depense.ticketId)) {
+        rejetes.depenses++;
+        rejetes.references++;
+        return false;
+      }
+      return true;
+    });
+    const ticketsIncoherents = new Set();
+    for (const ticket of ticketsAvecReferences) {
+      const attendu = new Map();
+      for (const ligne of ticket.lignes) {
+        if (ligne.catId) attendu.set(ligne.catId, (attendu.get(ligne.catId) || 0) + ligne.cents);
+      }
+      const liees = depensesLieesCandidates.filter((depense) => depense.ticketId === ticket.id);
+      const observe = new Map();
+      let datesCoherentes = true;
+      for (const depense of liees) {
+        observe.set(depense.categorieId,
+          (observe.get(depense.categorieId) || 0) + depense.montant);
+        if (depense.date !== ticket.date) datesCoherentes = false;
+      }
+      const totauxCoherents = attendu.size === observe.size &&
+        [...attendu].every(([id, montant]) => observe.get(id) === montant);
+      if (!totauxCoherents || !datesCoherentes) ticketsIncoherents.add(ticket.id);
+    }
+    rejetes.incoherences = ticketsIncoherents.size;
+    rejetes.tickets += ticketsIncoherents.size;
+    const ticketsValides = ticketsAvecReferences.filter(
+      (ticket) => !ticketsIncoherents.has(ticket.id)
+    );
+    const depensesValides = depensesLieesCandidates.filter((depense) => {
+      if (depense.ticketId && ticketsIncoherents.has(depense.ticketId)) {
         rejetes.depenses++;
         return false;
       }
@@ -2679,38 +2887,44 @@ async function importerJSON(fichier) {
     if (!confirm('Remplacer les données actuelles par celles du fichier ?\n(' +
         categoriesValides.length + ' catégories, ' +
         categoriesRevenusValides.length + ' catégories de revenus, ' +
-        depensesValides.length + ' dépenses, ' + revenusValides.length + ' revenus, ' +
+        depensesValides.length + ' dépenses, ' + revenusAvecReferences.length + ' revenus, ' +
         ticketsValides.length + ' tickets, ' + listeCoursesValide.length +
         ' produits dans la liste, ' + labelsValides.length + ' labels et ' +
-        abonnementsValides.length + ' récurrents)\nRejetés : ' +
+        abonnementsAvecReferences.length + ' récurrents)\nRejetés : ' +
         rejetes.categories + ' catégorie(s), ' +
         rejetes.categoriesRevenus + ' catégorie(s) de revenus, ' +
         rejetes.depenses + ' dépense(s), ' + rejetes.revenus + ' revenu(s), ' +
         rejetes.tickets + ' ticket(s), ' + rejetes.listeCourses +
         ' produit(s) de liste, ' + rejetes.labels + ' label(s) et ' +
-        rejetes.abonnements + ' récurrent(s).')) return;
+        rejetes.abonnements + ' récurrent(s), ' + rejetes.references +
+        ' référence(s) invalide(s), ' + rejetes.incoherences +
+        ' ticket(s) incohérent(s).')) return;
 
+    const donneesAvantImport = donneesSauvegardeCourante();
     categories = categoriesValides;
     depenses = depensesValides;
     categoriesRevenus = categoriesRevenusValides;
-    revenus = revenusValides;
-    abonnements = abonnementsValides;
-    const soldeImporteValide = Number.isSafeInteger(donnees.soldeInitialCentimes);
+    revenus = revenusAvecReferences;
+    abonnements = abonnementsAvecReferences;
+    const soldeImporteValide = montantCentimesValide(
+      donnees.soldeInitialCentimes, donnees.soldeInitialVerrouille !== true
+    );
     soldeInitial = soldeImporteValide
       ? donnees.soldeInitialCentimes : 0;
     dateSoldeInitial = dateValide(donnees.dateSoldeInitial) && donnees.dateSoldeInitial <= dateLocale()
       ? donnees.dateSoldeInitial : dateLocale();
     soldeInitialVerrouille = typeof donnees.soldeInitialVerrouille === 'boolean'
-      ? donnees.soldeInitialVerrouille : soldeImporteValide;
+      ? donnees.soldeInitialVerrouille && soldeImporteValide
+      : soldeImporteValide && donnees.soldeInitialCentimes > 0;
     horizonProjection = normaliserHorizonProjection(donnees.horizonProjection);
     tickets = ticketsValides;
     listeCourses = listeCoursesValide;
     labels = labelsValides;
-    sauvegarder();
+    if (!sauvegarder()) {
+      appliquerDonneesSauvegarde(donneesAvantImport);
+      return;
+    }
     rafraichirTout();
-    montrerToast('Import réussi : ' + depenses.length + ' dépenses, ' +
-      revenus.length + ' revenus, ' + abonnements.length +
-      ' récurrents et ' + listeCourses.length + ' produits ✔');
   } catch {
     alert('Fichier illisible ou format inattendu.');
   }
@@ -2719,7 +2933,7 @@ async function importerJSON(fichier) {
 /* =====================================================================
    11-bis. JEU DE DONNÉES DE TEST
    Outils de développement — À RETIRER en version finale (ne pas porter
-   cette section en phase D). Marqués en base par source: 'test'.
+   cette section en phase D). Provenance dédiée : source "demo".
    ===================================================================== */
 
 // Générateur pseudo-aléatoire à graine : chaque installation produit
@@ -2779,7 +2993,10 @@ function installerJeuDeTest() {
   localStorage.removeItem(CLE_TICKETS);
   localStorage.removeItem(CLE_LISTE_COURSES);
   localStorage.removeItem(CLE_LABELS);
+  localStorage.removeItem(CLE_SAUVEGARDE);
+  localStorage.removeItem(CLE_SAUVEGARDE_PRECEDENTE);
   localStorage.removeItem(CLE_DERNIER_EXPORT);
+  sauvegardePrecedenteConnue = null;
    
   chargerDepuisStockage();      // recrée les catégories de départ
   categorieChoisie = null;
@@ -2820,7 +3037,7 @@ function installerJeuDeTest() {
       categorieId,
       // 15 % sans note : ce cas doit exister dans les données aussi.
       note: (notes.length && rng() > 0.15) ? notes[Math.floor(rng() * notes.length)] : '',
-      source: 'test',
+      source: SOURCE_DEMO,
       creeLe: new Date(quand.getFullYear(), quand.getMonth(), quand.getDate(), heure, minute).toISOString(),
     };
   };
@@ -2837,7 +3054,7 @@ function installerJeuDeTest() {
     const paiement = new Date(AUJOURDHUI.getFullYear(), AUJOURDHUI.getMonth() - i, 1);
     revenus.push({
       id: nouvelId(), date: dateLocale(paiement), montant: SALAIRE_TEST_CENTIMES,
-      categorieId: categorieSalaire, note: 'Salaire mensuel', source: 'test',
+      categorieId: categorieSalaire, note: 'Salaire mensuel', source: SOURCE_DEMO,
       creeLe: new Date(paiement.getFullYear(), paiement.getMonth(), 1, 9).toISOString(),
     });
   }
@@ -2850,7 +3067,7 @@ function installerJeuDeTest() {
     const [annee, mois, jourMois] = prochaineDate.split('-').map(Number);
     abonnements.push({
       id: nouvelId(), nom, type, montant, categorieId, frequence, prochaineDate,
-      jourMois, moisAnnee: mois - 1, archivee: false, source: 'test',
+      jourMois, moisAnnee: mois - 1, archivee: false, source: SOURCE_DEMO,
       creeLe: new Date().toISOString(),
     });
   };
@@ -2893,7 +3110,7 @@ function installerJeuDeTest() {
       });
       const ticket = {
         id: nouvelId(), magasin: modele.magasin, date: dateLocale(dateTicket),
-        lignes, labels: [], source: 'test',
+        lignes, labels: [], source: SOURCE_DEMO,
         creeLe: new Date(dateTicket.getFullYear(), dateTicket.getMonth(), dateTicket.getDate(), 12).toISOString(),
       };
       tickets.push(ticket);
@@ -2904,7 +3121,7 @@ function installerJeuDeTest() {
       for (const [categorieId, montant] of totaux) {
         depenses.push({
           id: nouvelId(), date: ticket.date, montant, categorieId,
-          note: ticket.magasin, source: 'test', ticketId: ticket.id,
+          note: ticket.magasin, source: SOURCE_DEMO, ticketId: ticket.id,
           creeLe: ticket.creeLe,
         });
       }
@@ -2914,29 +3131,25 @@ function installerJeuDeTest() {
   sauvegarder();
   rafraichirTout();
   afficherOnglet('historique');
-  const depensesUnitaires = depenses.filter((depense) => !depense.ticketId).length;
-  montrerToast('Jeu installé : ' + depensesUnitaires + ' dépenses unitaires, ' +
-    tickets.length + ' tickets, ' + revenus.length + ' revenus et ' +
-    abonnements.length + ' abonnements ✔');
 }
 
-// Retire UNIQUEMENT les enregistrements marqués source: 'test' :
-// les vraies données éventuelles sont préservées.
+// Les anciennes lignes de tickets marquées "test" sont ambiguës : la
+// simulation manuelle les marquait aussi ainsi, donc on les préserve.
 function purgerDonneesTest() {
   const avantDepenses = depenses.length;
   const avantRevenus = revenus.length;
   const avantTickets = tickets.length;
   const avantAbonnements = abonnements.length;
-  depenses = depenses.filter((d) => d.source !== 'test');
-  revenus = revenus.filter((r) => r.source !== 'test');
-  tickets = tickets.filter((t) => t.source !== 'test');
-  abonnements = abonnements.filter((a) => a.source !== 'test');
+  depenses = depenses.filter((d) =>
+    d.source !== SOURCE_DEMO && !(d.source === 'test' && !d.ticketId));
+  revenus = revenus.filter((r) => r.source !== SOURCE_DEMO && r.source !== 'test');
+  tickets = tickets.filter((t) => t.source !== SOURCE_DEMO);
+  abonnements = abonnements.filter((a) => a.source !== SOURCE_DEMO && a.source !== 'test');
   const retirees = avantDepenses !== depenses.length || avantRevenus !== revenus.length ||
     avantTickets !== tickets.length || avantAbonnements !== abonnements.length;
-  if (!retirees) { montrerToast('Aucune donnée de test à retirer'); return; }
+  if (!retirees) return;
   sauvegarder();
   rafraichirTout();
-  montrerToast('Données de test retirées');
 }
 
 /* ====== fin outils de test — À RETIRER ====== */
@@ -2978,11 +3191,13 @@ const REGLES_SIMU = [
 
 let simuLignes = [];   // { id, label, cents, catId | null }
 let simuMagasin = '';
+let simuDate = dateLocale();
 
 // Choisit un ticket au hasard et le "passe au moteur" : règles puis rien.
 function genererTicketSimule() {
   const t = TICKETS_SIMU[Math.floor(Math.random() * TICKETS_SIMU.length)];
   simuMagasin = t.magasin;
+  simuDate = dateLocale();
   simuLignes = t.lignes.map(([label, cents]) => {
     let catId = null;
     const regle = REGLES_SIMU.find((r) =>
@@ -3006,10 +3221,29 @@ function rendreSimulation() {
               : simuMode === 'consultation' ? 'Ticket : ' + simuMagasin
               : 'Nouveau ticket : ' + simuMagasin;
   $('simu-titre').textContent = titre;
-  $('simu-info').textContent = '';
+  const totalTicket = simuLignes.reduce((somme, ligne) => somme + ligne.cents, 0);
+  const totalCategorise = simuLignes
+    .filter((ligne) => ligne.catId)
+    .reduce((somme, ligne) => somme + ligne.cents, 0);
+  const totalNonCategorise = totalTicket - totalCategorise;
+  const dateLisible = dateValide(simuDate)
+    ? new Date(simuDate + 'T12:00:00').toLocaleDateString('fr-FR')
+    : 'Date invalide';
+  $('simu-info').textContent = dateLisible + ' · Total ' + formaterEuros(totalTicket) +
+    ' · Catégorisé ' + formaterEuros(totalCategorise) +
+    ' · Non catégorisé ' + formaterEuros(totalNonCategorise);
+  const champMagasin = $('champ-simu-magasin');
+  const champDate = $('champ-simu-date');
+  champMagasin.value = simuMagasin;
+  champMagasin.disabled = simuMode === 'consultation';
+  champDate.value = simuDate;
+  champDate.disabled = simuMode === 'consultation';
   $('simu-aide').hidden = !simuAideVisible;
+  const etatCourant = JSON.stringify({
+    lignes: simuLignes, labels: simuLabels, magasin: simuMagasin, date: simuDate,
+  });
   $('bouton-simu-valider').hidden = simuMode === 'consultation' ||
-    (simuMode === 'edition' && JSON.stringify({ lignes: simuLignes, labels: simuLabels }) === simuEtatInitial);
+    (simuMode === 'edition' && etatCourant === simuEtatInitial);
   $('bouton-simu-valider').textContent = simuMode === 'edition'
     ? 'Enregistrer les modifications' : 'Valider le ticket';
   $('bouton-simu-modifier').hidden = (simuMode !== 'consultation');
@@ -3241,10 +3475,19 @@ function fermerPicker() {
   $('simu-picker').hidden = true;
 }
 
-// Validation : stocke le ticket ENTIer, puis agrège ses lignes catégorisées
-// en dépenses réelles (une par catégorie), marquées ticketId — ainsi
-// l'historique montre UNE saisie, et la réédition peut remplacer proprement.
+// Validation : conserve le ticket entier, puis agrège uniquement les lignes
+// catégorisées en dépenses (une par catégorie). Les lignes non catégorisées
+// restent dans le ticket ; ticketId permet de ne montrer qu'une saisie et de
+// reconstruire les agrégats sans créer de doublons lors d'une modification.
 function validerTicketSimule() {
+  const magasinSaisi = $('champ-simu-magasin').value.trim();
+  const dateSaisie = $('champ-simu-date').value;
+  if (!magasinSaisi || !dateValide(dateSaisie)) {
+    alert('Saisis un magasin et une date de ticket valides.');
+    return;
+  }
+  simuMagasin = magasinSaisi;
+  simuDate = dateSaisie;
   const restantes = simuLignes.filter((l) => l.catId === null).length;
   if (restantes > 0 &&
       !confirm(restantes + ' ligne(s) non catégorisée(s) ne compteront pas dans le total. Continuer ?')) return;
@@ -3264,12 +3507,14 @@ function validerTicketSimule() {
     }
     depenses = depenses.filter((d) => d.ticketId !== simuTicketEnEdition);
     ticket.magasin = simuMagasin;
+    ticket.date = simuDate;
     ticket.lignes = simuLignes;
     ticket.labels = simuLabels;
+    ticket.source = SOURCE_MANUELLE;
   } else {
-    ticket = { id: nouvelId(), magasin: simuMagasin, date: dateLocale(),
+    ticket = { id: nouvelId(), magasin: simuMagasin, date: simuDate,
                lignes: simuLignes, labels: simuLabels,
-               source: 'test', creeLe: new Date().toISOString() };
+               source: SOURCE_SIMULATION, creeLe: new Date().toISOString() };
     tickets.push(ticket);
     simuTicketEnEdition = ticket.id;
   }
@@ -3277,13 +3522,12 @@ function validerTicketSimule() {
   for (const [categorieId, cents] of totaux) {
     depenses.push({
       id: nouvelId(), date: ticket.date, montant: cents, categorieId,
-      note: simuMagasin, source: 'test', ticketId: simuTicketEnEdition,
+      note: simuMagasin, source: ticket.source, ticketId: simuTicketEnEdition,
       creeLe: ticket.creeLe,
     });
   }
   sauvegarder();
   rafraichirTout();
-  montrerToast('Ticket enregistré : ' + totaux.size + ' dépense(s) ✔');
   afficherOnglet('historique');
 }
 
@@ -3296,6 +3540,7 @@ function ouvrirFicheTicket(id, mode = 'consultation') {
   simuTicketEnEdition = id;
   simuMode = mode;
   simuMagasin = t.magasin;
+  simuDate = t.date;
   simuLabels = (t.labels || []).slice();
   simuAideVisible = !localStorage.getItem(CLE_AIDE_TICKET);
   if (simuAideVisible) localStorage.setItem(CLE_AIDE_TICKET, '1');
@@ -3312,6 +3557,7 @@ function ouvrirFicheTicket(id, mode = 'consultation') {
 function ouvrirTicketSimule() {
   origineTicket = origineSaisieTicket;
   genererTicketSimule();
+  simuDate = dateLocale();
   simuTicketEnEdition = null;
   simuMode = 'creation';
   simuAideVisible = !localStorage.getItem(CLE_AIDE_TICKET);
@@ -3324,6 +3570,8 @@ function ouvrirTicketSimule() {
 function retourTicket() {
   fermerPicker();
   if (simuMode === 'edition') {
+    // Rouvrir en consultation recharge les données persistées et abandonne
+    // toutes les modifications locales non validées.
     ouvrirFicheTicket(simuTicketEnEdition);
   } else {
     simuLignes = [];
@@ -3448,7 +3696,6 @@ function demarrer() {
     peuplerSelectCategories();
     rendreChips();
     afficherOnglet(type === 'label' ? 'reglages-labels' : 'reglages-categories');
-    montrerToast('Modification enregistrée ✔');
   });
 
   // — Saisie
@@ -3479,7 +3726,6 @@ function demarrer() {
       sauvegarder();
       afficherTotalMois();
       terminerEdition(false);
-      montrerToast(type === 'revenu' ? 'Revenu modifié ✔' : 'Dépense modifiée ✔');
       afficherOnglet('historique');
     } else {
       collection.push({
@@ -3528,14 +3774,12 @@ function demarrer() {
     $('champ-quantite-course').value = '1';
     rendreListeCourses();
     $('champ-produit-course').focus();
-    montrerToast('Produit ajouté à la liste ✔');
   });
 
   // — Réglages : formulaire d'ajout de catégorie
   $('select-pref-accueil').value = prefAccueil();
   $('select-pref-accueil').addEventListener('change', function () {
     localStorage.setItem(CLE_PREF_ACCUEIL, this.value);
-    montrerToast('Page d’accueil enregistrée ✔');
   });
   $('select-horizon-projection').value = String(horizonProjection);
   $('select-horizon-projection').addEventListener('change', function () {
@@ -3551,10 +3795,8 @@ function demarrer() {
   });
   $('bouton-enregistrer-solde').addEventListener('click', () => {
     if (soldeInitialVerrouille) return;
-    const saisieMontant = $('champ-solde-initial').value.trim();
-    const valeur = Number(saisieMontant.replace(',', '.'));
-    const montantCentimes = Math.round(valeur * 100);
-    if (!saisieMontant || !Number.isFinite(valeur) || !Number.isSafeInteger(montantCentimes)) {
+    const montantCentimes = parseMontant($('champ-solde-initial').value);
+    if (montantCentimes === null) {
       alert('Saisis un solde valide.');
       return;
     }
@@ -3569,7 +3811,6 @@ function demarrer() {
     sauvegarder();
     mettreAJourFormulaireSoldeInitial();
     rendreProjection();
-    montrerToast('Solde de départ enregistré et verrouillé ✔');
   });
   $('bouton-modifier-solde').addEventListener('click', () => {
     if (!soldeInitialVerrouille) return;
@@ -3621,7 +3862,6 @@ function demarrer() {
     peuplerSelectCategories();
     rendreChips();
     rendreReglages();
-    montrerToast('Catégorie ajoutée ✔');
   });
 
   $('form-categorie-revenu').addEventListener('submit', (e) => {
@@ -3636,7 +3876,6 @@ function demarrer() {
     $('champ-nom-categorie-revenu').value = '';
     sauvegarder();
     rafraichirTout();
-    montrerToast('Catégorie de revenu ajoutée ✔');
   });
 
   for (const bouton of document.querySelectorAll('[data-ajout-abonnement]')) {
@@ -3652,7 +3891,7 @@ function demarrer() {
     const type = typeAbonnementEnCours;
     const categorieId = $('select-categorie-abonnement').value;
     if (!nom || montant === null || !categorieId) {
-      alert('Complète tous les champs de l’abonnement.');
+      alert('Complète tous les champs du récurrent.');
       return;
     }
     const recurrent = editionAbonnement
@@ -3693,7 +3932,6 @@ function demarrer() {
     sauvegarder();
     annulerEditionAbonnement();
     rafraichirTout();
-    montrerToast(recurrent ? 'Récurrent modifié ✔' : 'Récurrent ajouté ✔');
   });
   $('bouton-annuler-edition-abonnement').addEventListener('click', annulerEditionAbonnement);
 
@@ -3714,7 +3952,6 @@ function demarrer() {
     sauvegarder();
     $('bouton-annuler-label').click();
     rendreListeLabels();
-    montrerToast('Label ajouté ✔');
   });
 
   // — Sauvegarde / restauration
@@ -3741,12 +3978,14 @@ function demarrer() {
     localStorage.removeItem(CLE_TICKETS);
     localStorage.removeItem(CLE_LISTE_COURSES);
     localStorage.removeItem(CLE_LABELS);
+    localStorage.removeItem(CLE_SAUVEGARDE);
+    localStorage.removeItem(CLE_SAUVEGARDE_PRECEDENTE);
     localStorage.removeItem(CLE_DERNIER_EXPORT);
+    sauvegardePrecedenteConnue = null;
     chargerDepuisStockage();
     categorieChoisie = null;
     rafraichirTout();
     terminerEdition(false);
-    montrerToast('Données effacées — catégories de départ recréées');
   });
 
   // — Bilan : sélecteur de période
@@ -3793,7 +4032,6 @@ function demarrer() {
     localStorage.setItem(CLE_PREF_MOIS, this.value);
     afficherTotalMois();
     rendreBilan();
-    montrerToast('Préférence enregistrée ✔');
   });
 
   // — Outils de test (À RETIRER en version finale)
@@ -3807,7 +4045,17 @@ function demarrer() {
   $('bouton-simu-valider').addEventListener('click', validerTicketSimule);
   $('bouton-simu-modifier').addEventListener('click', () => {
     simuMode = 'edition';
-    simuEtatInitial = JSON.stringify({ lignes: simuLignes, labels: simuLabels });
+    simuEtatInitial = JSON.stringify({
+      lignes: simuLignes, labels: simuLabels, magasin: simuMagasin, date: simuDate,
+    });
+    rendreSimulation();
+  });
+  $('champ-simu-magasin').addEventListener('change', function () {
+    simuMagasin = this.value.trim();
+    rendreSimulation();
+  });
+  $('champ-simu-date').addEventListener('change', function () {
+    simuDate = this.value;
     rendreSimulation();
   });
   $('simu-aide-fermer').addEventListener('click', () => {
@@ -3822,7 +4070,6 @@ function demarrer() {
     depenses = depenses.filter((d) => d.ticketId !== simuTicketEnEdition);
     sauvegarder();
     rafraichirTout();
-    montrerToast('Ticket supprimé');
     afficherOnglet('historique');
   });
 
