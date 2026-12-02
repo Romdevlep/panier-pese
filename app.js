@@ -160,6 +160,10 @@ function datePourAffichage(date) {
   return date.slice(8, 10) + '/' + date.slice(5, 7) + '/' + date.slice(0, 4);
 }
 
+// Mise en forme « à la volée » d'un champ de date pendant la frappe : ne garde
+// que les chiffres (8 au maximum) et insère les « / » tout seul, donc taper
+// 12032026 affiche 12/03/2026. Le curseur est replacé juste après le dernier
+// chiffre tapé, pour ne pas sauter en fin de champ quand on corrige au milieu.
 function formaterDateEnCours(champ) {
   const position = champ.selectionStart === null ? champ.value.length : champ.selectionStart;
   const chiffresAvant = champ.value.slice(0, position).replace(/\D/g, '').length;
