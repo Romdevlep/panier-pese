@@ -79,9 +79,9 @@ niveau de détail.
   « Date de comptabilisation », « Debit » et « Credit » ; encodage Windows-1252
   ou UTF-8. Le fichier est lu localement et toutes les lignes valides sont
   ajoutées dans les catégories « Import bancaire », à recatégoriser ensuite.
-  Une confirmation signale les doublons potentiels et les débits différés :
-  ils restent importés et marqués dans l'historique, sans garantie de détecter
-  tous les doublons. Les dates futures ou lignes invalides bloquent l'import
+  Une confirmation signale les doublons potentiels : ils restent importés et
+  marqués dans l'historique, sans garantie de détecter tous les doublons.
+  Les dates futures ou lignes invalides bloquent l'import
   entier. Un nouvel import ajoute les opérations, y compris les doublons.
   Le solde de départ n'est pas modifié ; seules les opérations postérieures à
   sa date modifient le solde calculé. Choisir un solde en fin de journée

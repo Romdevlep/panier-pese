@@ -669,6 +669,16 @@ function afficherErreurSauvegarde(erreur) {
     'Vérifie l’espace disponible dans le navigateur et exporte tes données.');
 }
 
+function retirerAlerteDebitDiffere(operation) {
+  if (operation.source !== SOURCE_BANCAIRE || !operation.alerteImport) return false;
+  const alertes = operation.alerteImport.split(' · ');
+  const restantes = alertes.filter((alerte) => alerte !== 'Débit différé à vérifier');
+  if (restantes.length === alertes.length) return false;
+  if (restantes.length) operation.alerteImport = restantes.join(' · ');
+  else delete operation.alerteImport;
+  return true;
+}
+
 function chargerDepuisStockage() {
   // La sauvegarde en enveloppe est la seule source ; sans sauvegarde valide,
   // l'application repart d'un état vide (catégories de départ recréées plus bas).
@@ -694,6 +704,9 @@ function chargerDepuisStockage() {
   }
 
   let modifie = false;
+  for (const operation of depenses.concat(revenus)) {
+    if (retirerAlerteDebitDiffere(operation)) modifie = true;
+  }
   if (labels.length === 0) {
     labels = LABELS_DEPART.map((nom, i) => ({
       id: nouvelId(), nom, couleur: couleurLabelParDefaut(nom, i), archivee: false,
@@ -2583,9 +2596,7 @@ function analyserCSVBanque(texte) {
     if (montant === null) throw new Error('Montant invalide à la ligne ' + (i + 2) + '.');
     const note = ligne[2].trim() || ligne[1].trim();
     if (!note) throw new Error('Libellé manquant à la ligne ' + (i + 2) + '.');
-    const differee = normaliser(ligne[7].trim()) === 'transaction differee' ||
-      normaliser(ligne[2]).includes('cumul des debits differes');
-    operations.push({ date, type, montant, note, differee });
+    operations.push({ date, type, montant, note });
   }
   if (!operations.length) throw new Error('Le fichier ne contient aucune opération.');
   return operations;
@@ -2636,17 +2647,14 @@ async function importerCSVBanque(fichier) {
     ...revenus.map((operation) => cle(operation, 'revenu')),
   ]);
   let doublons = 0;
-  let differees = 0;
   for (const operation of operations) {
     const identifiant = cle(operation, operation.type);
     operation.doublon = dejaVues.has(identifiant);
     if (operation.doublon) doublons++;
-    if (operation.differee) differees++;
     dejaVues.add(identifiant);
   }
   if (!confirm('Importer ' + operations.length + ' opération(s) avec leur date de comptabilisation ?\n\n' +
-      doublons + ' doublon(s) potentiel(s) et ' + differees +
-      ' opération(s) différée(s) à vérifier ont été repérés. Toutes les lignes seront importées : ' +
+      doublons + ' doublon(s) potentiel(s) ont été repérés. Toutes les lignes seront importées : ' +
       'd’autres doublons peuvent exister.\n\nLe solde de départ reste inchangé. Les opérations ' +
       'postérieures à sa date modifieront le solde calculé.')) return;
 
@@ -2658,14 +2666,11 @@ async function importerCSVBanque(fichier) {
   const ids = {};
   for (const operation of operations) {
     ids[operation.type] ||= categorieImportBancaire(operation.type);
-    const alertes = [];
-    if (operation.doublon) alertes.push('Doublon possible');
-    if (operation.differee) alertes.push('Débit différé à vérifier');
     const entree = {
       id: nouvelId(), date: operation.date, montant: operation.montant,
       categorieId: ids[operation.type], note: operation.note,
       source: SOURCE_BANCAIRE, creeLe: new Date().toISOString(),
-      ...(alertes.length ? { alerteImport: alertes.join(' · ') } : {}),
+      ...(operation.doublon ? { alerteImport: 'Doublon possible' } : {}),
     };
     (operation.type === 'revenu' ? revenus : depenses).push(entree);
   }
@@ -2780,7 +2785,7 @@ async function importerJSON(fichier) {
           (operation.ticketId !== undefined && !texteNonVide(operation.ticketId)) ||
           (operation.abonnementId !== undefined &&
             !texteNonVide(operation.abonnementId))) return null;
-      return {
+      const valide = {
         ...operation,
         note: operation.note ?? '',
         source: operation.source ?? 'manuelle',
@@ -2789,6 +2794,8 @@ async function importerJSON(fichier) {
           ? {}
           : { labels: [...new Set(operation.labels)] }),
       };
+      retirerAlerteDebitDiffere(valide);
+      return valide;
     }
 
     const depensesCandidates = validerCollection(

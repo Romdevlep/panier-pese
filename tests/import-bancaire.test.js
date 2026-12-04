@@ -44,11 +44,11 @@ test('lit le CSV bancaire, les guillemets, les montants signés et les débits d
   const { exec, contexte } = application();
   contexte.csv = '\ufeff' + [entete, achat, revenu, differe].join('\r\n') + '\r\n';
   const operations = JSON.parse(exec('JSON.stringify(analyserCSVBanque(csv))'));
-  assert.deepEqual(operations.map(({ date, type, montant, note, differee }) =>
-    ({ date, type, montant, note, differee })), [
-    { date: '2026-02-01', type: 'depense', montant: 1234, note: 'Achat; "épicerie"', differee: false },
-    { date: '2026-02-02', type: 'revenu', montant: 100000, note: 'Salaire', differee: false },
-    { date: '2026-02-03', type: 'depense', montant: 2000, note: 'CUMUL DES DEBITS DIFFERES', differee: true },
+  assert.deepEqual(operations.map(({ date, type, montant, note }) =>
+    ({ date, type, montant, note })), [
+    { date: '2026-02-01', type: 'depense', montant: 1234, note: 'Achat; "épicerie"' },
+    { date: '2026-02-02', type: 'revenu', montant: 100000, note: 'Salaire' },
+    { date: '2026-02-03', type: 'depense', montant: 2000, note: 'CUMUL DES DEBITS DIFFERES' },
   ]);
 });
 
@@ -77,11 +77,12 @@ test('importe localement en Windows-1252, signale les doublons et conserve le so
   const bytes = Buffer.from(csv.replace('é', '\xe9'), 'latin1');
   contexte.fichier = { arrayBuffer: async () => bytes };
   await exec('importerCSVBanque(fichier)');
-  assert.match(confirmations[0], /1 doublon\(s\) potentiel\(s\) et 1 opération\(s\) différée/);
+  assert.match(confirmations[0], /1 doublon\(s\) potentiel\(s\)/);
+  assert.doesNotMatch(confirmations[0], /différé/);
   assert.equal(exec('depenses.length'), 3);
   assert.equal(exec('revenus.length'), 1);
   assert.match(exec('depenses[1].alerteImport'), /Doublon possible/);
-  assert.match(exec('depenses[2].alerteImport'), /Débit différé/);
+  assert.equal(exec('depenses[2].alerteImport'), undefined);
   assert.equal(exec('soldeActuel()'), 8000);
   assert.equal(exec('dateDebutHistorique()'), '2026-02-01');
   assert.equal(JSON.parse(stockage.get('pp_sauvegarde')).donnees.depenses.length, 3);
@@ -97,4 +98,26 @@ test('annule sans modification et restaure les données si la sauvegarde échoue
     assert.equal(exec('revenus.length'), 0);
     assert.equal(exec('categoriesRevenus.length'), 0);
   }
+});
+
+test('retire les anciennes alertes de débit différé sans supprimer les alertes de doublon', async () => {
+  const { exec, contexte, stockage } = application();
+  exec(`chargerDepuisStockage();
+    depenses = [
+      {id:'a', date:'2026-02-01', montant:100, categorieId:categories[0].id,
+        source:SOURCE_BANCAIRE, alerteImport:'Débit différé à vérifier'},
+      {id:'b', date:'2026-02-02', montant:200, categorieId:categories[0].id,
+        source:SOURCE_BANCAIRE, alerteImport:'Doublon possible · Débit différé à vérifier'}
+    ];
+    sauvegarder();`);
+  const ancienExport = exec('JSON.stringify({categories, depenses, categoriesRevenus, revenus})');
+  exec('chargerDepuisStockage()');
+  assert.equal(exec('depenses[0].alerteImport'), undefined);
+  assert.equal(exec('depenses[1].alerteImport'), 'Doublon possible');
+  assert.equal(JSON.parse(stockage.get('pp_sauvegarde')).donnees.depenses[1].alerteImport, 'Doublon possible');
+
+  contexte.fichier = { text: async () => ancienExport };
+  await exec('importerJSON(fichier)');
+  assert.equal(exec('depenses[0].alerteImport'), undefined);
+  assert.equal(exec('depenses[1].alerteImport'), 'Doublon possible');
 });
