@@ -16,6 +16,7 @@ const VERSION_SAUVEGARDE = 1;
 const SOURCE_DEMO = 'demo';
 const SOURCE_SIMULATION = 'simulation';
 const SOURCE_MANUELLE = 'manuelle';
+const SOURCE_BANCAIRE = 'import-bancaire';
 const CLE_DERNIER_EXPORT = 'pp_dernier_export';
 const CLE_PREF_MOIS      = 'pp_pref_mois';
 const CLE_PREF_ACCUEIL   = 'pp_pref_accueil';
@@ -375,7 +376,11 @@ function categoriesActives(type) {
 }
 
 function dateDebutHistorique() {
-  if (soldeInitialVerrouille) return dateSoldeInitial;
+  const datesImportees = depenses.concat(revenus)
+    .filter((operation) => operation.source === SOURCE_BANCAIRE &&
+      dateValide(operation.date) && operation.date <= dateLocale())
+    .map((operation) => operation.date);
+  if (soldeInitialVerrouille) return [dateSoldeInitial, ...datesImportees].sort()[0];
   const dates = [
     ...depenses.map((depense) => depense.date),
     ...revenus.map((revenu) => revenu.date),
@@ -596,6 +601,7 @@ function operationStockeeValide(operation) {
     typeof operation.categorieId === 'string' &&
     operation.categorieId.trim().length > 0 &&
     (operation.note === undefined || typeof operation.note === 'string') &&
+    (operation.alerteImport === undefined || typeof operation.alerteImport === 'string') &&
     (operation.labels === undefined ||
       (Array.isArray(operation.labels) &&
         operation.labels.every((id) => typeof id === 'string' && id.trim().length > 0)));
@@ -1077,8 +1083,9 @@ function ouvrirFicheOperation(id, type) {
   $('operation-date').textContent = new Date(operation.date + 'T12:00:00').toLocaleDateString(
     'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
     (operation.date > dateLocale() ? ' · À venir' : '');
-  $('operation-note').textContent = operation.note || '';
-  $('operation-note').hidden = !operation.note;
+  const noteOperation = [operation.note, operation.alerteImport].filter(Boolean).join(' · ');
+  $('operation-note').textContent = noteOperation;
+  $('operation-note').hidden = !noteOperation;
   const noms = (operation.labels || []).map((l) => labelParId(l)).filter(Boolean).map((l) => l.nom);
   $('operation-labels').textContent = noms.length ? 'Labels : ' + noms.join(', ') : '';
   $('operation-labels').hidden = noms.length === 0;
@@ -1148,7 +1155,7 @@ function construireLigneOperation(d, type) {
     .toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' });
   const info = document.createElement('small');
   info.textContent = jour + (d.date > dateLocale() ? ' · À venir' : '') +
-    (d.note ? ' · ' + d.note : '');
+    (d.note ? ' · ' + d.note : '') + (d.alerteImport ? ' · ' + d.alerteImport : '');
   quoi.appendChild(nom);
   quoi.appendChild(info);
 
@@ -2503,6 +2510,173 @@ function exporterCSV() {
   );
 }
 
+function lireCSVPointVirgule(texte) {
+  const lignes = [];
+  let ligne = [];
+  let cellule = '';
+  let entreGuillemets = false;
+  let guillemetFerme = false;
+  for (let i = 0; i < texte.length; i++) {
+    const caractere = texte[i];
+    if (entreGuillemets) {
+      if (caractere === '"' && texte[i + 1] === '"') {
+        cellule += '"';
+        i++;
+      } else if (caractere === '"') {
+        entreGuillemets = false;
+        guillemetFerme = true;
+      } else {
+        cellule += caractere;
+      }
+    } else if (caractere === '"' && cellule === '' && !guillemetFerme) {
+      entreGuillemets = true;
+    } else if (caractere === ';' || caractere === '\n' || caractere === '\r') {
+      ligne.push(cellule);
+      cellule = '';
+      guillemetFerme = false;
+      if (caractere !== ';') {
+        lignes.push(ligne);
+        ligne = [];
+        if (caractere === '\r' && texte[i + 1] === '\n') i++;
+      }
+    } else if (caractere === '"' || guillemetFerme) {
+      throw new Error('CSV mal formé.');
+    } else {
+      cellule += caractere;
+    }
+  }
+  if (entreGuillemets) throw new Error('CSV mal formé.');
+  if (cellule !== '' || ligne.length || guillemetFerme) {
+    ligne.push(cellule);
+    lignes.push(ligne);
+  }
+  return lignes;
+}
+
+function analyserCSVBanque(texte) {
+  const lignes = lireCSVPointVirgule(texte.replace(/^\uFEFF/, ''));
+  const colonnes = [
+    'Date de comptabilisation', 'Libelle simplifie', 'Libelle operation', 'Reference',
+    'Informations complementaires', 'Type operation', 'Categorie', 'Sous categorie',
+    'Debit', 'Credit', 'Date operation', 'Date de valeur', 'Pointage operation',
+  ];
+  const entete = lignes.shift();
+  if (!entete || entete.length !== colonnes.length ||
+      entete.some((valeur, i) => normaliser(valeur.trim()) !== normaliser(colonnes[i]))) {
+    throw new Error('Format bancaire non reconnu : les colonnes attendues sont absentes ou déplacées.');
+  }
+  const operations = [];
+  for (let i = 0; i < lignes.length; i++) {
+    const ligne = lignes[i];
+    if (ligne.length === 1 && !ligne[0].trim()) continue;
+    if (ligne.length !== colonnes.length) throw new Error('Nombre de colonnes invalide à la ligne ' + (i + 2) + '.');
+    const date = dateDepuisAffichage(ligne[0]);
+    const debit = ligne[8].trim();
+    const credit = ligne[9].trim();
+    const type = debit ? 'depense' : 'revenu';
+    const montantTexte = debit || credit;
+    if (!date || date > dateLocale() || Boolean(debit) === Boolean(credit) ||
+        !(type === 'depense' ? /^-\d+,\d{2}$/ : /^\+\d+,\d{2}$/).test(montantTexte)) {
+      throw new Error('Date ou montant invalide à la ligne ' + (i + 2) + '.');
+    }
+    const montant = parseMontant(montantTexte.slice(1));
+    if (montant === null) throw new Error('Montant invalide à la ligne ' + (i + 2) + '.');
+    const note = ligne[2].trim() || ligne[1].trim();
+    if (!note) throw new Error('Libellé manquant à la ligne ' + (i + 2) + '.');
+    const differee = normaliser(ligne[7].trim()) === 'transaction differee' ||
+      normaliser(ligne[2]).includes('cumul des debits differes');
+    operations.push({ date, type, montant, note, differee });
+  }
+  if (!operations.length) throw new Error('Le fichier ne contient aucune opération.');
+  return operations;
+}
+
+function categorieImportBancaire(type) {
+  const collection = type === 'revenu' ? categoriesRevenus : categories;
+  let categorie = collection.find((c) => !c.archivee && c.nom === 'Import bancaire');
+  if (!categorie) {
+    let nom = 'Import bancaire';
+    let suffixe = 2;
+    while (collection.some((c) => normaliser(c.nom) === normaliser(nom))) {
+      nom = 'Import bancaire ' + suffixe++;
+    }
+    categorie = { id: nouvelId(), nom, archivee: false };
+    if (type === 'depense') categorie.couleur = couleurCategorieParDefaut(nom, collection.length);
+    collection.push(categorie);
+  }
+  return categorie.id;
+}
+
+async function importerCSVBanque(fichier) {
+  let texte;
+  try {
+    const octets = await fichier.arrayBuffer();
+    try {
+      texte = new TextDecoder('utf-8', { fatal: true }).decode(octets);
+    } catch (erreur) {
+      if (!(erreur instanceof TypeError)) throw erreur;
+      texte = new TextDecoder('windows-1252').decode(octets);
+    }
+  } catch (erreur) {
+    console.error('Échec de lecture du fichier bancaire.', erreur);
+    alert('Impossible de lire le fichier bancaire.');
+    return;
+  }
+  let operations;
+  try {
+    operations = analyserCSVBanque(texte);
+  } catch (erreur) {
+    alert('Import bancaire impossible : ' + erreur.message);
+    return;
+  }
+  const cle = (operation, type) =>
+    JSON.stringify([type, operation.date, operation.montant, operation.note || '']);
+  const dejaVues = new Set([
+    ...depenses.map((operation) => cle(operation, 'depense')),
+    ...revenus.map((operation) => cle(operation, 'revenu')),
+  ]);
+  let doublons = 0;
+  let differees = 0;
+  for (const operation of operations) {
+    const identifiant = cle(operation, operation.type);
+    operation.doublon = dejaVues.has(identifiant);
+    if (operation.doublon) doublons++;
+    if (operation.differee) differees++;
+    dejaVues.add(identifiant);
+  }
+  if (!confirm('Importer ' + operations.length + ' opération(s) avec leur date de comptabilisation ?\n\n' +
+      doublons + ' doublon(s) potentiel(s) et ' + differees +
+      ' opération(s) différée(s) à vérifier ont été repérés. Toutes les lignes seront importées : ' +
+      'd’autres doublons peuvent exister.\n\nLe solde de départ reste inchangé. Les opérations ' +
+      'postérieures à sa date modifieront le solde calculé.')) return;
+
+  const donneesAvantImport = donneesSauvegardeCourante();
+  depenses = [...depenses];
+  revenus = [...revenus];
+  categories = [...categories];
+  categoriesRevenus = [...categoriesRevenus];
+  const ids = {};
+  for (const operation of operations) {
+    ids[operation.type] ||= categorieImportBancaire(operation.type);
+    const alertes = [];
+    if (operation.doublon) alertes.push('Doublon possible');
+    if (operation.differee) alertes.push('Débit différé à vérifier');
+    const entree = {
+      id: nouvelId(), date: operation.date, montant: operation.montant,
+      categorieId: ids[operation.type], note: operation.note,
+      source: SOURCE_BANCAIRE, creeLe: new Date().toISOString(),
+      ...(alertes.length ? { alerteImport: alertes.join(' · ') } : {}),
+    };
+    (operation.type === 'revenu' ? revenus : depenses).push(entree);
+  }
+  if (!sauvegarder()) {
+    appliquerDonneesSauvegarde(donneesAvantImport);
+    return;
+  }
+  rafraichirTout();
+  alert(operations.length + ' opération(s) importée(s). Vérifie les alertes dans l’historique et catégorise les opérations.');
+}
+
 async function importerJSON(fichier) {
   try {
     const donnees = JSON.parse(await fichier.text());
@@ -2599,6 +2773,7 @@ async function importerJSON(fichier) {
           !montantCentimesValide(operation.montant) ||
           !texteNonVide(operation.categorieId) ||
           !optionTexteValide(operation, 'note') ||
+          !optionTexteValide(operation, 'alerteImport') ||
           !optionTexteValide(operation, 'source') ||
           !optionTexteValide(operation, 'creeLe') ||
           (operation.labels !== undefined && !listeIds(operation.labels)) ||
@@ -3732,6 +3907,11 @@ function demarrer() {
     soldeInitialVerrouille = false;
     sauvegarder();
     mettreAJourFormulaireSoldeInitial();
+  });
+  $('champ-import-bancaire').addEventListener('change', function () {
+    const fichier = this.files[0];
+    if (fichier) importerCSVBanque(fichier);
+    this.value = '';
   });
   const couleursCreation = {};
   for (const type of ['categorie', 'label']) {

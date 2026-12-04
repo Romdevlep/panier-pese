@@ -419,6 +419,11 @@
         <p class="info">Le montant correspond au solde en fin de journée ; les opérations des jours suivants sont ajoutées à la projection.</p>
         <button id="bouton-enregistrer-solde" type="button" class="bouton">Enregistrer et verrouiller</button>
         <button id="bouton-modifier-solde" type="button" class="bouton secondaire" hidden>Modifier le solde de départ</button>
+        <h3>Historique bancaire</h3>
+        <p class="info">Import initial d’un export CSV bancaire compatible, lu uniquement sur cet appareil.
+          Les opérations sont ajoutées sans modifier le solde de départ et seront à catégoriser.</p>
+        <label for="champ-import-bancaire">Fichier CSV bancaire</label>
+        <input type="file" id="champ-import-bancaire" accept=".csv,text/csv">
       </div>
     </section>
 
@@ -475,6 +480,6 @@
 
   </main>
 
-  <script src="app.js?v=180e869972bc"></script>
+  <script src="app.js?v=eebecfd5fb0a"></script>
 </body>
 </html>

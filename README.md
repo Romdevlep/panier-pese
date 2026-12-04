@@ -47,7 +47,8 @@ niveau de détail.
 - 📊 **Bilan** par période : revenus, dépenses et balance réalisés ; mois
   courant (= mois calendaire ou mois glissant, au choix), mois précis, plage
   de mois, ou depuis le début de l'historique (date du solde initial
-  verrouillé, ou première opération si l'initialisation n'est pas faite) ;
+  verrouillé, éventuellement avancée à la première opération bancaire importée,
+  ou première opération si l'initialisation n'est pas faite) ;
   le bilan est structuré en deux tuiles Dépenses et Revenus. La répartition des
   dépenses se fait par catégorie ou par label, avec les catégories non suivies
   regroupées ; la courbe d'évolution se règle sur 3, 6 ou 12 mois, ou depuis
@@ -73,6 +74,18 @@ niveau de détail.
 - 🔒 **100 % local** : les données ne quittent jamais l'appareil
 - 📥 Export / import JSON complet (opérations, catégories, liste de courses,
   récurrents et réglages budgétaires) et export CSV signé pour Excel
+- 🏦 Import initial d'un historique bancaire dans **Réglages → Initialisation** :
+  fichier CSV à 13 colonnes, séparées par des points-virgules, avec colonnes
+  « Date de comptabilisation », « Debit » et « Credit » ; encodage Windows-1252
+  ou UTF-8. Le fichier est lu localement et toutes les lignes valides sont
+  ajoutées dans les catégories « Import bancaire », à recatégoriser ensuite.
+  Une confirmation signale les doublons potentiels et les débits différés :
+  ils restent importés et marqués dans l'historique, sans garantie de détecter
+  tous les doublons. Les dates futures ou lignes invalides bloquent l'import
+  entier. Un nouvel import ajoute les opérations, y compris les doublons.
+  Le solde de départ n'est pas modifié ; seules les opérations postérieures à
+  sa date modifient le solde calculé. Choisir un solde en fin de journée
+  cohérent avec cette date pour éviter de compter des opérations deux fois.
 
 ## État du projet
 
